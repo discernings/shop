@@ -29,6 +29,43 @@ header{
 header svg{opacity:.4;flex-shrink:0}
 h1{font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--ac)}
 
+.token-wrap{
+  margin-left:auto;
+  display:flex;align-items:center;gap:6px;
+}
+#tokenInput{
+  background:var(--sf);
+  border:1px solid var(--bd);
+  color:var(--tx);
+  font:11px/1 system-ui,-apple-system,sans-serif;
+  padding:5px 10px;
+  width:220px;
+  letter-spacing:.02em;
+  outline:none;
+  transition:border-color .1s;
+}
+#tokenInput::placeholder{color:var(--mu)}
+#tokenInput:focus{border-color:var(--bd2)}
+#tokenSave{
+  background:none;
+  border:1px solid var(--bd);
+  color:var(--mu);
+  font:10px/1 system-ui,-apple-system,sans-serif;
+  letter-spacing:.06em;
+  text-transform:uppercase;
+  padding:5px 10px;
+  cursor:pointer;
+  transition:color .1s,border-color .1s;
+  white-space:nowrap;
+}
+#tokenSave:hover{color:var(--tx);border-color:var(--bd2)}
+#tokenDot{
+  width:6px;height:6px;border-radius:50%;
+  background:var(--mu);flex-shrink:0;
+  transition:background .2s;
+}
+#tokenDot.ok{background:#4a7a4a}
+
 /* ── tabs ───────────────────────────────────────────────────────────── */
 nav{
   height:40px;
@@ -203,6 +240,11 @@ nav::-webkit-scrollbar{display:none}
     <path d="M60.1 4.9A58.6 58.6 0 0 0 45.6.8a40.7 40.7 0 0 0-1.8 3.7 54.2 54.2 0 0 0-16.2 0A39.7 39.7 0 0 0 25.8.8 58.4 58.4 0 0 0 11.2 5C1.6 19.4-1 33.4.3 47.2a59 59 0 0 0 18 9.1 44.1 44.1 0 0 0 3.8-6.2c-2-.8-4-1.7-5.9-2.8l1.4-1.1a42.2 42.2 0 0 0 36.2 0l1.5 1.1c-1.9 1.1-3.9 2-5.9 2.8a44 44 0 0 0 3.8 6.2 58.7 58.7 0 0 0 18-9c1.5-16-2.6-29.9-10.1-42.3ZM23.7 38.8c-3.5 0-6.4-3.2-6.4-7.2s2.8-7.2 6.4-7.2 6.5 3.2 6.4 7.2c0 4-2.8 7.2-6.4 7.2Zm23.5 0c-3.5 0-6.4-3.2-6.4-7.2s2.8-7.2 6.4-7.2 6.5 3.2 6.4 7.2c0 4-2.8 7.2-6.4 7.2Z"/>
   </svg>
   <h1>Shop Browser</h1>
+  <div class="token-wrap">
+    <div id="tokenDot"></div>
+    <input id="tokenInput" type="password" placeholder="Discord token (for Frames & Nameplates)" autocomplete="off" spellcheck="false">
+    <button id="tokenSave">Save</button>
+  </div>
 </header>
 
 <nav id="tabs">
@@ -259,19 +301,50 @@ nav::-webkit-scrollbar{display:none}
 const API = 'https://discord.com/api/v10';
 const CDN = 'https://cdn.discordapp.com';
 
-// Proxy for CORS-blocked API calls (CDN assets are fine without it)
+// CORS proxy for API calls that block cross-origin requests
 const PROXY = url => `https://corsproxy.io/?url=${encodeURIComponent(url)}`;
 
-// New CDN URL format — Discord client JS (web.847c8e2997bd8c61.js):
+// New CDN format from Discord client JS (web.847c8e2997bd8c61.js):
 //   getCollectiblesItemAssetUrl({ skuId, assetFormat, assetId })
-//   => `${CDN}/media/v1/collectibles-shop/${skuId}/${assetId ? `${assetId}/` : ''}${assetFormat}`
+//   => `${CDN}/media/v1/collectibles-shop/${skuId}/${assetId ? assetId+'/' : ''}${assetFormat}`
 // assetFormat: 'animated' | 'static' | 'video'
-// Old format still works as fallback: /avatar-decoration-presets/{asset}.png
 function cdnUrl(skuId, format = 'animated', assetId = null) {
   return `${CDN}/media/v1/collectibles-shop/${skuId}/${assetId ? `${assetId}/` : ''}${format}`;
 }
 
-// refs
+// ─── token ───────────────────────────────────────────────────────────────────
+
+const tokenInput = document.getElementById('tokenInput');
+const tokenSave  = document.getElementById('tokenSave');
+const tokenDot   = document.getElementById('tokenDot');
+
+let discordToken = '';
+
+function loadToken() {
+  try { discordToken = localStorage.getItem('ds_token') ?? ''; } catch {}
+  if (discordToken) {
+    tokenInput.value = discordToken;
+    tokenDot.classList.add('ok');
+  }
+}
+
+function saveToken() {
+  discordToken = tokenInput.value.trim();
+  try { localStorage.setItem('ds_token', discordToken); } catch {}
+  tokenDot.classList.toggle('ok', !!discordToken);
+  // re-load current tab if it needs auth
+  const activeTab = document.querySelector('.tab.on')?.dataset.tab;
+  if (activeTab && (activeTab === 'frames' || activeTab === 'nameplates')) {
+    load(activeTab);
+  }
+}
+
+tokenSave.addEventListener('click', saveToken);
+tokenInput.addEventListener('keydown', e => { if (e.key === 'Enter') saveToken(); });
+loadToken();
+
+// ─── refs ─────────────────────────────────────────────────────────────────────
+
 const grid   = document.getElementById('grid');
 const st     = document.getElementById('st');
 const ct     = document.getElementById('ct');
@@ -286,15 +359,34 @@ const btnDl  = document.getElementById('btnDl');
 
 let cur = null; // { card, thumb, download, name }
 
-// ─── fetch with proxy fallback ───────────────────────────────────────────────
+// ─── fetch helpers ───────────────────────────────────────────────────────────
+
+function buildHeaders() {
+  const h = { 'Content-Type': 'application/json' };
+  if (discordToken) h['Authorization'] = discordToken;
+  return h;
+}
 
 async function req(path) {
   const raw = `${API}${path}`;
+  const headers = buildHeaders();
+
+  // Try direct first (works when served from discord.com or CORS is open)
   try {
-    const r = await fetch(raw);
+    const r = await fetch(raw, { headers });
     if (r.ok) return r.json();
-  } catch { /* CORS blocked */ }
-  const r = await fetch(PROXY(raw));
+    if (r.status === 401) throw new Error('401 Unauthorized — paste your Discord token in the header field');
+    if (r.status === 403) throw new Error('403 Forbidden — token may lack permissions');
+  } catch (e) {
+    if (e.message.startsWith('401') || e.message.startsWith('403')) throw e;
+    // CORS blocked — fall through to proxy
+  }
+
+  // Proxy path — corsproxy.io forwards custom headers including Authorization
+  const proxyUrl = PROXY(raw);
+  const r = await fetch(proxyUrl, { headers });
+  if (r.status === 401) throw new Error('401 Unauthorized — paste your Discord token in the header field');
+  if (r.status === 403) throw new Error('403 Forbidden — token may lack permissions');
   if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
   return r.json();
 }
@@ -335,7 +427,6 @@ async function loadDecos() {
   if (!list.length) throw new Error('No items returned');
 
   render(list, d => {
-    // prefer new CDN (skuId-based), fall back to asset hash
     const thumb = d.sku_id
       ? cdnUrl(d.sku_id, 'static')
       : `${CDN}/avatar-decoration-presets/${d.asset}.png`;
@@ -352,7 +443,6 @@ async function loadFx() {
   if (!list.length) throw new Error('No items returned');
 
   render(list, d => {
-    // effects expose thumbnail_preview_src; also try new CDN if sku_id present
     const thumb = d.sku_id
       ? cdnUrl(d.sku_id, 'static')
       : (d.thumbnail_preview_src ?? d.reduced_motion_thumbnail_preview_src);
@@ -363,73 +453,62 @@ async function loadFx() {
   });
 }
 
-async function loadFrames() {
-  // /collectibles-categories/v2 returns all shop categories including frames.
-  // Requires a valid Discord session (Authorization header) in most cases.
-  // If 401, the user needs to supply their token.
-  // Frame CDN: cdn.discordapp.com/media/v1/collectibles-shop/{skuId}/animated|static
-  const data = await req('/collectibles-categories/v2');
-
-  // Response shape varies — flatten all plausible structures
-  const cats = data.categories ?? data.collectible_categories ?? (Array.isArray(data) ? data : []);
-  if (!cats.length) throw new Error('Empty response from /collectibles-categories/v2');
-
-  const frameCat = cats.find(c =>
-    /frame|border/i.test(c.id ?? '') ||
-    /frame|border/i.test(c.label ?? '') ||
-    /frame|border/i.test(c.name ?? '')
-  );
-  if (!frameCat) {
-    // No frame category found — log available categories to console for debugging
-    console.log('[shop] categories returned:', cats.map(c => c.id ?? c.name ?? c.label));
+async function loadCollectiblesCategory(keyword, type, wideCards) {
+  if (!discordToken) {
     throw new Error(
-      'Frame category not found in /collectibles-categories/v2.\n' +
-      'Check DevTools console for the category IDs that were returned.'
+      `Token required for ${keyword}s.\n` +
+      'Paste your Discord token in the field at the top-right and click Save.\n\n' +
+      'DevTools → Application → Local Storage → discord.com → token'
     );
   }
 
-  const items = frameCat.products ?? frameCat.items ?? frameCat.skus ?? [];
-  if (!items.length) throw new Error('No frame items in category');
+  const data = await req('/collectibles-categories/v2');
+
+  // Flatten whatever shape Discord returns
+  const cats = data.categories
+    ?? data.collectible_categories
+    ?? (Array.isArray(data) ? data : []);
+
+  if (!cats.length) throw new Error('Empty response — /collectibles-categories/v2 returned no categories');
+
+  // Log all category identifiers for debugging
+  console.log('[shop] categories:', cats.map(c => JSON.stringify({
+    id: c.id, name: c.name, label: c.label, type: c.type
+  })));
+
+  const cat = cats.find(c =>
+    new RegExp(keyword, 'i').test(c.id ?? '') ||
+    new RegExp(keyword, 'i').test(c.label ?? '') ||
+    new RegExp(keyword, 'i').test(c.name ?? '') ||
+    new RegExp(keyword, 'i').test(c.type ?? '')
+  );
+
+  if (!cat) {
+    const names = cats.map(c => c.id ?? c.name ?? c.label ?? '?').join(', ');
+    throw new Error(
+      `Category "${keyword}" not found.\n` +
+      `Categories returned: ${names}\n` +
+      'Check DevTools console for the full objects.'
+    );
+  }
+
+  const items = cat.products ?? cat.items ?? cat.skus ?? cat.collectibles ?? [];
+  if (!items.length) throw new Error(`No items in category "${cat.id ?? cat.name}"`);
 
   render(items, d => ({
-    name:  d.name || d.label || String(d.sku_id),
-    thumb: cdnUrl(d.sku_id, 'static'),
-    dl:    cdnUrl(d.sku_id, 'animated'),
-    type:  'deco', // frames render on the avatar like decorations
-  }));
+    name:  d.name || d.label || String(d.sku_id ?? d.id),
+    thumb: cdnUrl(d.sku_id ?? d.id, 'static'),
+    dl:    cdnUrl(d.sku_id ?? d.id, type === 'np' ? 'static' : 'animated'),
+    type,
+  }), wideCards);
+}
+
+async function loadFrames() {
+  await loadCollectiblesCategory('frame|border', 'deco', false);
 }
 
 async function loadNameplates() {
-  // Same endpoint as frames — /collectibles-categories/v2
-  // Nameplate CDN: cdn.discordapp.com/media/v1/collectibles-shop/{skuId}/static
-  // Nameplates are 448×84 images rendered behind the username in member lists
-  const data = await req('/collectibles-categories/v2');
-
-  const cats = data.categories ?? data.collectible_categories ?? (Array.isArray(data) ? data : []);
-  if (!cats.length) throw new Error('Empty response from /collectibles-categories/v2');
-
-  const npCat = cats.find(c =>
-    /nameplate/i.test(c.id ?? '') ||
-    /nameplate/i.test(c.label ?? '') ||
-    /nameplate/i.test(c.name ?? '')
-  );
-  if (!npCat) {
-    console.log('[shop] categories returned:', cats.map(c => c.id ?? c.name ?? c.label));
-    throw new Error(
-      'Nameplate category not found in /collectibles-categories/v2.\n' +
-      'Check DevTools console for the category IDs that were returned.'
-    );
-  }
-
-  const items = npCat.products ?? npCat.items ?? npCat.skus ?? [];
-  if (!items.length) throw new Error('No nameplate items in category');
-
-  render(items, d => ({
-    name:  d.name || d.label || String(d.sku_id),
-    thumb: cdnUrl(d.sku_id, 'static'),
-    dl:    cdnUrl(d.sku_id, 'static'), // nameplates are static images (448×84)
-    type:  'np',
-  }), /* nameplate cards are wider */ true);
+  await loadCollectiblesCategory('nameplate', 'np', true);
 }
 
 // ─── grid render ─────────────────────────────────────────────────────────────
@@ -464,24 +543,19 @@ function pick(card, item) {
   card.classList.add('on');
   cur = { card, thumb: item.thumb, download: item.dl, name: item.name };
 
-  // reset all preview elements
   avWrap.style.display = 'none';
   decoI.style.display  = 'none'; decoI.src = '';
   fxCard.classList.remove('show'); fxBg.src = '';
   npWrap.classList.remove('show'); npBg.src  = '';
 
   if (item.type === 'deco') {
-    // avatar decoration: shown at 1.33× avatar size, centered
-    // thumb = static (grid), decoImg gets animated version for preview
     avWrap.style.display = 'flex';
-    decoI.src = item.dl; // animated version for the live preview
+    decoI.src = item.dl;
     decoI.style.display = 'block';
   } else if (item.type === 'fx') {
-    // profile effect: rendered as animated background on the profile card
     fxCard.classList.add('show');
-    fxBg.src = item.dl; // animated
+    fxBg.src = item.dl;
   } else if (item.type === 'np') {
-    // nameplate: 448×84 banner behind the username
     avWrap.style.display = 'flex';
     npWrap.classList.add('show');
     npBg.src = item.thumb;
@@ -516,17 +590,15 @@ btnDl.addEventListener('click', async () => {
   btnDl.disabled = true;
 
   try {
-    // CDN assets have CORS open — direct fetch should work
     const r = await fetch(url);
     if (!r.ok) throw 0;
     const blob = await r.blob();
 
-    // Determine extension from content-type since new CDN URLs have no extension
-    const ct = r.headers.get('content-type') ?? '';
-    const ext = ct.includes('gif') ? 'gif'
-              : ct.includes('png') ? 'png'
-              : ct.includes('webm') ? 'webm'
-              : ct.includes('mp4') ? 'mp4'
+    const ctype = r.headers.get('content-type') ?? '';
+    const ext = ctype.includes('gif')  ? 'gif'
+              : ctype.includes('webm') ? 'webm'
+              : ctype.includes('mp4')  ? 'mp4'
+              : ctype.includes('png')  ? 'png'
               : getExt(url) || 'png';
 
     const a = Object.assign(document.createElement('a'), {
@@ -536,7 +608,6 @@ btnDl.addEventListener('click', async () => {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 15_000);
   } catch {
-    // fallback: open in new tab and let the browser handle the download
     window.open(url, '_blank');
   }
 
