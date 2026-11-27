@@ -270,7 +270,7 @@ const API = 'https://discord.com/api/v10';
 // that's actually reliable is hosting a tiny proxy yourself: see
 // cors-worker.js (deploys free on Cloudflare Workers in ~2 minutes). Once
 // deployed, paste its URL below and it's tried first, before the public ones.
-const MY_PROXY = ''; // e.g. 'https://your-worker.yourname.workers.dev/?url='
+const MY_PROXY = 'https://old-term-2194.tenya152408.workers.dev/?url='; // e.g. 'https://your-worker.yourname.workers.dev/?url='
 
 const PROXIES = [
   ...(MY_PROXY ? [url => MY_PROXY + encodeURIComponent(url)] : []),
