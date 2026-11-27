@@ -257,60 +257,94 @@ nav::-webkit-scrollbar{display:none}
 
 <script>
 const API = 'https://discord.com/api/v10';
-const CDN = 'https://cdn.discordapp.com';
 
 // CORS proxies for API calls that block cross-origin requests.
 // discord.com/api doesn't send Access-Control-Allow-Origin for third-party
 // pages, so a direct fetch() from the browser always fails with a CORS error
 // (not a real HTTP status) — that's expected and not a bug. We go through a
-// public proxy instead, trying a few in case one is down/rate-limited.
+// proxy instead.
+//
+// Public proxies (corsproxy.io, allorigins.win, codetabs.com) are free but
+// shared by everyone on the internet, so they get rate-limited/overloaded
+// constantly — that's almost certainly why requests "still fail". The fix
+// that's actually reliable is hosting a tiny proxy yourself: see
+// cors-worker.js (deploys free on Cloudflare Workers in ~2 minutes). Once
+// deployed, paste its URL below and it's tried first, before the public ones.
+const MY_PROXY = ''; // e.g. 'https://your-worker.yourname.workers.dev/?url='
+
 const PROXIES = [
+  ...(MY_PROXY ? [url => MY_PROXY + encodeURIComponent(url)] : []),
   url => `https://corsproxy.io/?url=${encodeURIComponent(url)}`,
   url => `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`,
   url => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(url)}`,
 ];
 
-// New CDN format from Discord client JS (web.847c8e2997bd8c61.js):
-//   getCollectiblesItemAssetUrl({ skuId, assetFormat, assetId })
-//   => `${CDN}/media/v1/collectibles-shop/${skuId}/${assetId ? assetId+'/' : ''}${assetFormat}`
-// assetFormat: 'animated' | 'static' | 'video'
-function cdnUrl(skuId, format = 'animated', assetId = null) {
-  return `${CDN}/media/v1/collectibles-shop/${skuId}/${assetId ? `${assetId}/` : ''}${format}`;
-}
-
-// ─── static collectibles catalog (Frames & Nameplates) ─────────────────────────
-// Discord has no public, unauthenticated endpoint that LISTS every Frame/
-// Nameplate SKU — that listing only exists behind a logged-in user's session
-// (/collectibles-categories/v2). That's exactly the gap the DTACat/Collectibles
-// archive (https://github.com/DTACat/Collectibles) works around: instead of
-// calling that private endpoint, it keeps a hand-curated, static list of known
-// items and links straight to Discord's PUBLIC CDN for the actual images —
-// no token, no login, ever.
-//
-// The image CDN itself is public once you know an item's `asset` path:
-//   https://cdn.discordapp.com/assets/collectibles/{asset}static.png   (preview)
-//   https://cdn.discordapp.com/assets/collectibles/{asset}asset.webm  (animated)
-// (this is the same pattern Discord's own client / discord.py use internally,
-// e.g. a Nameplate's `asset` looks like "nameplates/nameplates/twilight/").
-//
-// To add more items as you find them, just push more entries below —
-// { name, asset } is all that's needed.
-function collectibleUrl(asset, animated = false) {
-  return `${CDN}/assets/collectibles/${asset}${animated ? 'asset.webm' : 'static.png'}`;
-}
-
-const STATIC_CATALOG = {
-  nameplates: [
-    { name: 'Twilight', asset: 'nameplates/nameplates/twilight/' },
-    // { name: 'Example', asset: 'nameplates/nameplates/example/' },
-  ],
-  frames: [
-    // Profile Frames are a newer, still-limited Discord Shop feature with no
-    // confirmed public asset paths yet. Add entries here the same way as
-    // above once you find real ones, e.g.:
-    // { name: 'Example Frame', asset: 'frames/example/' },
-  ],
+// ─── shop catalog (live, public, no token) ──────────────────────────────────
+// Per Discord's (unofficial but accurate) API reference —
+// https://docs.discord.food/resources/collectibles — `/collectibles-categories/v2`
+// is NOT behind auth. Only single-item lookups like
+// `/collectibles-products/{sku_id}` require a logged-in session; the category
+// LISTING (the same one that powers discord.com/shop, including for visitors
+// who aren't logged in) takes a `tab` query param and is public:
+//   tab=avatar-decorations | profile-effects | nameplates | profile-frames
+// Each category has `products[]`, each product has `items[]` (or, for
+// bundled/variant products, a nested `variants[]` of more products) and each
+// item already carries ready-to-use CDN URLs in `item.assets` — no need to
+// build URLs by hand at all.
+const SHOP_TABS = {
+  avatar_decorations: { tab: 'avatar-decorations', type: 0 }, // AVATAR_DECORATION
+  profile_effects:    { tab: 'profile-effects',    type: 1 }, // PROFILE_EFFECT
+  nameplates:         { tab: 'nameplates',          type: 2 }, // NAMEPLATE
+  frames:             { tab: 'profile-frames',      type: 3 }, // PROFILE_FRAME
 };
+
+// Flattens category products into {item, product} pairs, descending into
+// `variants` for VARIANTS_GROUP products (type 2000).
+function flattenItems(products, out = []) {
+  for (const p of products ?? []) {
+    if (p.items?.length) for (const item of p.items) out.push({ item, product: p });
+    if (p.variants?.length) flattenItems(p.variants, out);
+  }
+  return out;
+}
+
+function mapShopItem(item, product, type) {
+  const name = product.name || item.label || item.title;
+  switch (type) {
+    case 0: { // avatar decoration
+      const a = item.assets ?? {};
+      return { name, thumb: a.static_image_url, dl: a.animated_image_url || a.static_image_url, type: 'deco' };
+    }
+    case 1: { // profile effect
+      const thumb = item.static_frame_src ?? item.staticFrameSrc
+                 ?? item.thumbnail_preview_src ?? item.thumbnailPreviewSrc;
+      const dl = item.thumbnail_preview_src ?? item.thumbnailPreviewSrc ?? thumb;
+      return { name, thumb, dl, type: 'fx' };
+    }
+    case 2: { // nameplate
+      const a = item.assets ?? {};
+      return { name, thumb: a.static_image_url, dl: a.animated_image_url || a.video_url || a.static_image_url, type: 'np' };
+    }
+    case 3: { // profile frame — no per-item `assets`, use the product preview
+      const pa = product.preview_assets ?? {};
+      const thumb = pa.bg_static || pa.fg_static;
+      const dl = pa.fg_animated || pa.bg_animated || thumb;
+      return { name, thumb, dl, type: 'deco' };
+    }
+  }
+}
+
+async function loadShopTab(key) {
+  const { tab, type } = SHOP_TABS[key];
+  const data = await req(`/collectibles-categories/v2?tab=${tab}`);
+  const categories = data.categories ?? [];
+  const products = categories.flatMap(c => c.products ?? []);
+  const pairs = flattenItems(products).filter(({ item }) => item.type === type);
+
+  if (!pairs.length) throw new Error(`No items returned for tab "${tab}" (empty or shape changed)`);
+
+  render(pairs, ({ item, product }) => mapShopItem(item, product, type), type === 2 /* nameplates = wide cards */);
+}
 
 // ─── refs ─────────────────────────────────────────────────────────────────────
 
@@ -396,63 +430,10 @@ function load(tab) {
 
 // ─── loaders ─────────────────────────────────────────────────────────────────
 
-async function loadDecos() {
-  const data = await req('/avatar-decoration-presets');
-  const list = Array.isArray(data) ? data : (data.avatar_decoration_presets ?? []);
-  if (!list.length) throw new Error('No items returned');
-
-  render(list, d => {
-    const thumb = d.sku_id
-      ? cdnUrl(d.sku_id, 'static')
-      : `${CDN}/avatar-decoration-presets/${d.asset}.png`;
-    const dl = d.sku_id
-      ? cdnUrl(d.sku_id, 'animated')
-      : `${CDN}/avatar-decoration-presets/${d.asset}.${d.animated ? 'gif' : 'png'}`;
-    return { name: d.label || String(d.sku_id), thumb, dl, type: 'deco' };
-  });
-}
-
-async function loadFx() {
-  const data = await req('/user-profile-effects');
-  const list = data.profile_effect_configs ?? (Array.isArray(data) ? data : []);
-  if (!list.length) throw new Error('No items returned');
-
-  render(list, d => {
-    const thumb = d.sku_id
-      ? cdnUrl(d.sku_id, 'static')
-      : (d.thumbnail_preview_src ?? d.reduced_motion_thumbnail_preview_src);
-    const dl = d.sku_id
-      ? cdnUrl(d.sku_id, 'animated')
-      : (d.thumbnail_preview_src ?? d.reduced_motion_thumbnail_preview_src);
-    return { name: d.title || String(d.id), thumb, dl, type: 'fx' };
-  });
-}
-
-function loadFromStaticCatalog(key, type, wideCards) {
-  const items = STATIC_CATALOG[key] ?? [];
-  if (!items.length) {
-    throw new Error(
-      `No ${key} curated yet.\n` +
-      `Discord doesn't expose a public list of ${key} — add entries to\n` +
-      `STATIC_CATALOG.${key} in the script as you discover them.`
-    );
-  }
-
-  render(items, d => ({
-    name:  d.name,
-    thumb: collectibleUrl(d.asset, false),
-    dl:    collectibleUrl(d.asset, true),
-    type,
-  }), wideCards);
-}
-
-async function loadFrames() {
-  loadFromStaticCatalog('frames', 'deco', false);
-}
-
-async function loadNameplates() {
-  loadFromStaticCatalog('nameplates', 'np', true);
-}
+async function loadDecos()      { await loadShopTab('avatar_decorations'); }
+async function loadFx()         { await loadShopTab('profile_effects'); }
+async function loadFrames()     { await loadShopTab('frames'); }
+async function loadNameplates() { await loadShopTab('nameplates'); }
 
 // ─── grid render ─────────────────────────────────────────────────────────────
 
