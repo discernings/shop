@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Discord Shop Browser</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+:root{
+  --bg:#0d0d0d;
+  --sf:#111111;
+  --bd:#1f1f1f;
+  --bd2:#2a2a2a;
+  --tx:#d8d8d8;
+  --mu:#484848;
+  --ac:#ebebeb;
+}
+
+html,body{height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--tx);font:13px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif}
+
+/* ── header ─────────────────────────────────────────────────────────── */
+header{
+  height:48px;padding:0 24px;
+  border-bottom:1px solid var(--bd);
+  display:flex;align-items:center;gap:10px;
+}
+header svg{opacity:.4;flex-shrink:0}
+h1{font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--ac)}
+
+/* ── tabs ───────────────────────────────────────────────────────────── */
+nav{
+  height:40px;
+  border-bottom:1px solid var(--bd);
+  display:flex;align-items:flex-end;
+  padding:0 24px;overflow-x:auto;
+}
+nav::-webkit-scrollbar{display:none}
+
+.tab{
+  -webkit-appearance:none;appearance:none;
+  background:none;border:none;
+  border-bottom:1px solid transparent;margin-bottom:-1px;
+  padding:8px 14px 9px;
+  color:var(--mu);
+  font:11px/1 system-ui,-apple-system,'Segoe UI',sans-serif;
+  letter-spacing:.05em;cursor:pointer;white-space:nowrap;
+  transition:color .1s;
+}
+.tab:hover{color:var(--tx)}
+.tab.on{color:var(--ac);border-bottom-color:var(--ac)}
+
+/* ── body ───────────────────────────────────────────────────────────── */
+.body{
+  display:grid;
+  grid-template-columns:1fr 268px;
+  height:calc(100vh - 88px);
+  overflow:hidden;
+}
+
+/* ── items pane ─────────────────────────────────────────────────────── */
+.pane{
+  overflow-y:auto;
+  display:flex;flex-direction:column;gap:12px;
+  padding:16px 24px;
+}
+.pane::-webkit-scrollbar{width:3px}
+.pane::-webkit-scrollbar-thumb{background:var(--bd)}
+
+.pane-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#ct{font-size:10px;color:var(--mu);letter-spacing:.05em;white-space:nowrap}
+#seasonSel{
+  background:var(--sf);border:1px solid var(--bd);color:var(--tx);
+  font:11px/1 system-ui,-apple-system,sans-serif;
+  padding:5px 8px;outline:none;
+}
+#seasonSel:not(.show){display:none}
+
+.grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(80px,1fr));
+  gap:5px;
+}
+
+.msg{
+  font-size:12px;color:var(--mu);
+  padding:48px 0;text-align:center;
+  letter-spacing:.03em;line-height:1.7;
+  grid-column:1/-1;white-space:pre-line;
+}
+.msg.e{color:#7a4040}
+
+/* ── card ───────────────────────────────────────────────────────────── */
+.card{
+  position:relative;aspect-ratio:1;
+  background:var(--sf);border:1px solid var(--bd);
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;overflow:hidden;
+  transition:border-color .1s;
+}
+.card:hover{border-color:var(--bd2)}
+.card.on{border-color:var(--ac)}
+.card img{width:68%;height:68%;object-fit:contain;pointer-events:none;display:block}
+.lbl{
+  position:absolute;inset:auto 0 0;
+  padding:3px 6px;
+  font-size:9px;letter-spacing:.03em;
+  background:rgba(0,0,0,.85);color:var(--tx);
+  opacity:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  transition:opacity .1s;
+}
+.card:hover .lbl,.card.on .lbl{opacity:1}
+
+/* ── nameplate card variant (wider aspect) ──────────────────────────── */
+.card.np-card{aspect-ratio:448/84;grid-column:span 2}
+.card.np-card img{width:100%;height:100%;object-fit:cover}
+
+/* ── preview panel ──────────────────────────────────────────────────── */
+.pre{
+  border-left:1px solid var(--bd);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:18px;padding:24px 20px;
+}
+
+.pre-hd{
+  align-self:flex-start;
+  font-size:9px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;
+  color:var(--mu);
+}
+
+/* avatar + decoration wrap */
+.av{
+  position:relative;width:128px;height:128px;
+  display:flex;align-items:center;justify-content:center;
+}
+.av-bg{
+  width:96px;height:96px;border-radius:50%;
+  background:#1a1a1a;
+  display:flex;align-items:center;justify-content:center;
+  overflow:hidden;flex-shrink:0;
+}
+.av-bg svg{opacity:.18}
+
+/* decoration overlay — Discord renders decorations at ~1.33× avatar */
+#decoImg{
+  position:absolute;
+  width:128px;height:128px;
+  top:50%;left:50%;
+  transform:translate(-50%,-50%);
+  object-fit:contain;pointer-events:none;
+  display:none;
+}
+
+/* profile effect mini card */
+#fxCard{
+  width:220px;height:84px;
+  border:1px solid var(--bd);
+  position:relative;overflow:hidden;
+  display:none;flex-shrink:0;
+}
+#fxCard.show{display:block}
+#fxBg{
+  position:absolute;inset:0;
+  width:100%;height:100%;
+  object-fit:cover;opacity:.65;
+}
+.fx-in{
+  position:relative;display:flex;align-items:center;
+  gap:10px;padding:12px 14px;height:100%;
+}
+.fx-av{width:36px;height:36px;border-radius:50%;background:#1a1a2a;flex-shrink:0}
+.fx-tx span{display:block;font-size:12px;font-weight:600;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.7)}
+.fx-tx small{font-size:10px;color:rgba(255,255,255,.45)}
+
+/* nameplate preview — 448×84 ratio */
+#npWrap{
+  width:220px;height:42px;
+  position:relative;overflow:hidden;
+  display:none;align-items:center;flex-shrink:0;
+}
+#npWrap.show{display:flex}
+#npBg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.np-tx{position:relative;font-size:13px;font-weight:700;color:#fff;padding-left:12px;text-shadow:0 1px 2px rgba(0,0,0,.8)}
+
+/* meta / info */
+.meta{text-align:center;width:100%}
+.meta h3{font-size:13px;font-weight:500;color:var(--ac);word-break:break-word;line-height:1.4}
+.meta small{font-size:10px;color:var(--mu);letter-spacing:.04em}
+.meta.empty{font-size:12px;color:var(--mu)}
+
+/* download */
+.btn{
+  width:100%;padding:10px;
+  background:var(--ac);color:#0a0a0a;
+  border:none;cursor:pointer;flex-shrink:0;
+  font:700 10px/1 system-ui,-apple-system,'Segoe UI',sans-serif;
+  letter-spacing:.1em;text-transform:uppercase;
+  transition:opacity .1s;
+}
+.btn:hover{opacity:.82}
+.btn:disabled{opacity:.2;cursor:default}
+</style>
+</head>
+<body>
+
+<header>
+  <svg width="18" height="14" viewBox="0 0 71 55" fill="white">
+    <path d="M60.1 4.9A58.6 58.6 0 0 0 45.6.8a40.7 40.7 0 0 0-1.8 3.7 54.2 54.2 0 0 0-16.2 0A39.7 39.7 0 0 0 25.8.8 58.4 58.4 0 0 0 11.2 5C1.6 19.4-1 33.4.3 47.2a59 59 0 0 0 18 9.1 44.1 44.1 0 0 0 3.8-6.2c-2-.8-4-1.7-5.9-2.8l1.4-1.1a42.2 42.2 0 0 0 36.2 0l1.5 1.1c-1.9 1.1-3.9 2-5.9 2.8a44 44 0 0 0 3.8 6.2 58.7 58.7 0 0 0 18-9c1.5-16-2.6-29.9-10.1-42.3ZM23.7 38.8c-3.5 0-6.4-3.2-6.4-7.2s2.8-7.2 6.4-7.2 6.5 3.2 6.4 7.2c0 4-2.8 7.2-6.4 7.2Zm23.5 0c-3.5 0-6.4-3.2-6.4-7.2s2.8-7.2 6.4-7.2 6.5 3.2 6.4 7.2c0 4-2.8 7.2-6.4 7.2Z"/>
+  </svg>
+  <h1>Shop Browser</h1>
+</header>
+
+<nav id="tabs">
+  <button class="tab on" data-tab="avatar_decorations">Avatar Decorations</button>
+  <button class="tab" data-tab="profile_effects">Profile Effects</button>
+  <button class="tab" data-tab="frames">Frames</button>
+  <button class="tab" data-tab="nameplates">Nameplates</button>
+</nav>
+
+<div class="body">
+
+  <div class="pane">
+    <div class="pane-top">
+      <span id="ct"></span>
+      <select id="seasonSel"></select>
+    </div>
+    <div class="grid" id="grid">
+      <div class="msg" id="st">Loading…</div>
+    </div>
+  </div>
+
+  <div class="pre">
+    <div class="pre-hd">Preview</div>
+
+    <div class="av" id="avWrap">
+      <div class="av-bg">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="white">
+          <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
+        </svg>
+      </div>
+      <img id="decoImg" src="" alt="">
+    </div>
+
+    <div id="fxCard">
+      <img id="fxBg" src="" alt="">
+      <div class="fx-in">
+        <div class="fx-av"></div>
+        <div class="fx-tx">
+          <span>Username</span>
+          <small>Nitro</small>
+        </div>
+      </div>
+    </div>
+
+    <div id="npWrap">
+      <img id="npBg" src="" alt="">
+      <div class="np-tx">Username</div>
+    </div>
+
+    <div class="meta empty" id="meta">Select an item</div>
+    <button class="btn" id="btnDl" disabled>Download</button>
+  </div>
+
+</div>
+
+<script>
+const API = 'https://discord.com/api/v10';
+
+// CORS proxies for API calls that block cross-origin requests.
+// discord.com/api doesn't send Access-Control-Allow-Origin for third-party
+// pages, so a direct fetch() from the browser always fails with a CORS error
+// (not a real HTTP status) — that's expected and not a bug. We go through a
+// proxy instead.
+//
+// Public proxies (corsproxy.io, allorigins.win, codetabs.com) are free but
+// shared by everyone on the internet, so they get rate-limited/overloaded
+// constantly — that's almost certainly why requests "still fail". The fix
+// that's actually reliable is hosting a tiny proxy yourself: see
+// cors-worker.js (deploys free on Cloudflare Workers in ~2 minutes). Once
+// deployed, paste its URL below and it's tried first, before the public ones.
+const MY_PROXY = ''; // e.g. 'https://your-worker.yourname.workers.dev/?url='
+
+const PROXIES = [
+  ...(MY_PROXY ? [url => MY_PROXY + encodeURIComponent(url)] : []),
+  url => `https://corsproxy.io/?url=${encodeURIComponent(url)}`,
+  url => `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`,
+  url => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(url)}`,
+];
+
+// ─── shop catalog (static, extracted from DTACat/Collectibles) ─────────────────
+// /collectibles-categories/v2 turned out NOT to be reliably public after all —
+// live testing showed Discord returning 401 for most tabs even with no auth
+// header at all (docs.discord.food's lack of an "auth required" tag on that
+// endpoint doesn't hold up in practice). There is no working tokenless LIVE
+// endpoint for this.
+//
+// What actually works, and what DTACat/Collectibles has used for 2 years
+// without touching its code, is exactly what you pointed out: it never calls
+// any API. Every item's image is a plain public Discord CDN URL
+// (cdn.discordapp.com/avatar-decoration-presets/... and
+// cdn.discordapp.com/assets/profile_effects/...) baked directly into the page.
+// Those links don't expire, so the page keeps "working" even untouched.
+//
+// CATALOG below was extracted straight from that repo's HTML (every season's
+// Avatar Decorations + Profile Effects — name, thumbnail, full-res/animated
+// URL and SKU where present). It ships inline in this file now, so these two
+// tabs need zero network requests and can never fail from CORS/proxies/auth.
+//
+// Discord didn't have Frames or Nameplates yet when that repo was built, so
+// there's no equivalent static source for those two — see the note in
+// loadFrames/loadNameplates below.
+
+const CATALOG = {"decorations":[{"season":"lofi","name":"Chromawave","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_49c479e15533fb4c02eb320c9c137433.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_49c479e15533fb4c02eb320c9c137433.png?size=240&passthrough=true","sku":"1228246010116050965"},{"season":"lofi","name":"Cozy Cat","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_77b7b6a740a9451e1ef39c0252154ef8.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_77b7b6a740a9451e1ef39c0252154ef8.png?size=240&passthrough=true","sku":"1228251144065777765"},{"season":"lofi","name":"Oasis","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_f740031cc97d1b7eb73c0d0ac1dd09f3.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_f740031cc97d1b7eb73c0d0ac1dd09f3.png?size=240&passthrough=true","sku":"1228251351415263242"},{"season":"lofi","name":"Rainy Mood","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_e8c11f139e55dac538cdaafb3caa2317.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_e8c11f139e55dac538cdaafb3caa2317.png?size=240&passthrough=true","sku":"1228251846032756796"},{"season":"lofi","name":"Cozy Headphones","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_bb71042ccd2ca277a69f086a4f3354d0.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_bb71042ccd2ca277a69f086a4f3354d0.png?size=240&passthrough=true","sku":"1228252042791878707"},{"season":"lofi","name":"Doodling","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_5873ecaa76fb549654b40095293f902e.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_5873ecaa76fb549654b40095293f902e.png?size=240&passthrough=true","sku":"1228252219502100530"},{"season":"shy","name":"A Hint of Clove","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_98555e40cc6802bd3a4fed906af1d992.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_98555e40cc6802bd3a4fed906af1d992.png?size=240&passthrough=true","sku":"1220513977683935373"},{"season":"shy","name":"Omens Cowl","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_c45abe8c7585fdb41b8d8d4d666f1588.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_c45abe8c7585fdb41b8d8d4d666f1588.png?size=240&passthrough=true","sku":"1220513984273186816"},{"season":"shy","name":"Reynas Leer","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_a87e3efa4de2956331831681231ce63b.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_a87e3efa4de2956331831681231ce63b.png?size=240&passthrough=true","sku":"1220513989729976411"},{"season":"shy","name":"FRAG OUT","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_09de63526a45be1ddac70e84718ee04a.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_09de63526a45be1ddac70e84718ee04a.png?size=240&passthrough=true","sku":"1220513995308400680"},{"season":"shy","name":"Blade Storm","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_904b1989077c91fca1168d39bfcaa0a4.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_904b1989077c91fca1168d39bfcaa0a4.png?size=240&passthrough=true","sku":"1220514048068812901"},{"season":"springtoons","name":"Honeyblossom","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_27bbf0b53b1054cf61e9a4c0e8d4027f.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_27bbf0b53b1054cf61e9a4c0e8d4027f.png?size=240&passthrough=true","sku":"1217624148080332820"},{"season":"springtoons","name":"Dandelion Duo","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_629689577fa1da2ef0061a5a8c930de1.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_629689577fa1da2ef0061a5a8c930de1.png?size=240&passthrough=true","sku":"1217625289681801316"},{"season":"springtoons","name":"Hugh the Rainbow","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_0c0eeb351ae2cf48c6e1eee2cae49d40.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_0c0eeb351ae2cf48c6e1eee2cae49d40.png?size=240&passthrough=true","sku":"1217625572168044604"},{"season":"springtoons","name":"Strawberry Vine","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_9867b1ba56601e745cfe741e6b00b835.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_9867b1ba56601e745cfe741e6b00b835.png?size=240&passthrough=true","sku":"1217625794382401577"},{"season":"springtoons","name":"Butterflies","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_4cd9ae5a8d103c219eacd3674d7730cd.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_4cd9ae5a8d103c219eacd3674d7730cd.png?size=240&passthrough=true","sku":"1217626024540508170"},{"season":"springtoons","name":"The Petal Pack","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_ab95c78401ce4ec85c25a6d308db9d85.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_ab95c78401ce4ec85c25a6d308db9d85.png?size=240&passthrough=true","sku":"1217626219651006495"},{"season":"animev2","name":"Cat Ears","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_c3cffc19e9784f7d0b005eecdf1b566e.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_c3cffc19e9784f7d0b005eecdf1b566e.png?size=240&passthrough=true","sku":"1212569433839636530"},{"season":"animev2","name":"Ki Energy","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_f3af281c65cf0cf590e9e1f59e9c6cf6.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_f3af281c65cf0cf590e9e1f59e9c6cf6.png?size=240&passthrough=true","sku":"1212569856189407352"},{"season":"animev2","name":"Heartbloom","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_3e1fc3c7ee2e34e8176f4737427e8f4f.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_3e1fc3c7ee2e34e8176f4737427e8f4f.png?size=240&passthrough=true","sku":"1212570343567261736"},{"season":"animev2","name":"Dismay","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_51d3bb502109eec26c76386ec980bc8b.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_51d3bb502109eec26c76386ec980bc8b.png?size=240&passthrough=true","sku":"1212570596970467378"},{"season":"animev2","name":"Rage","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_a0db4314b8cc271c8f472357aa895005.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_a0db4314b8cc271c8f472357aa895005.png?size=240&passthrough=true","sku":"1212581147675205652"},{"season":"animev2","name":"In Tears","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_4cc97277177b166fd7d4af3bdb370815.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_4cc97277177b166fd7d4af3bdb370815.png?size=240&passthrough=true","sku":"1212581390936178768"},{"season":"element","name":"Fire","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_a065206df7b011a5510e4e5bca7d49be.png?size=160&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_a065206df7b011a5510e4e5bca7d49be.png?size=240&passthrough=true","sku":"1207047014769234001"},{"season":"element","name":"Water","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_250640ab00a8837a1d56f35879138177.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_250640ab00a8837a1d56f35879138177.png?size=240&passthrough=true","sku":"1207047597294886923"},{"season":"element","name":"Wind","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_554b7c34f7b6c709f19535aacb128e7b.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_554b7c34f7b6c709f19535aacb128e7b.png?size=240&passthrough=true","sku":"1207047808838799410"},{"season":"element","name":"Earth","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_fa014594d4b2b4249e1098c0adc85b47.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_fa014594d4b2b4249e1098c0adc85b47.png?size=240&passthrough=true","sku":"1207048049571139584"},{"season":"element","name":"Lightning","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_365eed4178528fe8293c4212e8e2d5cb.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_365eed4178528fe8293c4212e8e2d5cb.png?size=240&passthrough=true","sku":"1207048289610899526"},{"season":"element","name":"Balance","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_82e4df4028396ad5ccaaafb397fa6248.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_82e4df4028396ad5ccaaafb397fa6248.png?size=240&passthrough=true","sku":"1207048656289534022"},{"season":"lunar","name":"Fan Flourish","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_9d2ff9685be0c668ef6990b0035fac17.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_9d2ff9685be0c668ef6990b0035fac17.png?size=240&passthrough=true","sku":"1202070083816661043"},{"season":"lunar","name":"Lunar Lanterns","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_63b29ec5b1ea6bb01c2251049838d822.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_63b29ec5b1ea6bb01c2251049838d822.png?size=240&passthrough=true","sku":"1202073882111266846"},{"season":"lunar","name":"Firecrackers","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_0f4f1b40921ce680b60007e94427d1f2.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_0f4f1b40921ce680b60007e94427d1f2.png?size=240&passthrough=true","sku":"1202073775840178206"},{"season":"lunar","name":"Dragon Smile","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_445566ed965b2c1632a5b45c92f32d11.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_445566ed965b2c1632a5b45c92f32d11.png?size=240&passthrough=true","sku":"1202073975178665984"},{"season":"lunar","name":"Lucky Envelope","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_1b1df0ae8c2d34afd85da5c22a0d761a.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_1b1df0ae8c2d34afd85da5c22a0d761a.png?size=240&passthrough=true","sku":"1202445890909110323"},{"season":"lunar","name":"Koi Pond","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_50b440810b1bbd89f6284f36d40ad0af.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_50b440810b1bbd89f6284f36d40ad0af.png?size=240&passthrough=true","sku":"1202074101343322184"},{"season":"cyber","name":"Glitch","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_e90ebc0114e7bdc30353c8b11953ea41.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_e90ebc0114e7bdc30353c8b11953ea41.png?size=240&passthrough=true","sku":"1197344326133502032"},{"season":"cyber","name":"Cybernetic","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_c6b3bc1dc49e5b284dca0b6437831004.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_c6b3bc1dc49e5b284dca0b6437831004.png?size=240&passthrough=true","sku":"1197344396983664670"},{"season":"cyber","name":"Digital Sunrise","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_cc83efd93ecd6e41857449c3c0ef9b22.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_cc83efd93ecd6e41857449c3c0ef9b22.png?size=240&passthrough=true","sku":"1197344575832981605"},{"season":"cyber","name":"Implant","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_172fa9da0af8698e37f5e5de76637439.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_172fa9da0af8698e37f5e5de76637439.png?size=240&passthrough=true","sku":"1197344636558114986"},{"season":"monster","name":"Beamchop","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_e11ac0d3f2b1301173847b84a1a3268f.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_e11ac0d3f2b1301173847b84a1a3268f.png?size=240&passthrough=true","sku":"1179493515038818329"},{"season":"monster","name":"Stinkums","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_ea8e2e628bacdddb1ef18cb382aa454c.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_ea8e2e628bacdddb1ef18cb382aa454c.png?size=240&passthrough=true","sku":"1179493515076579375"},{"season":"monster","name":"Chuck","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_68b9ced89df522993b81a33f43490ef1.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_68b9ced89df522993b81a33f43490ef1.png?size=240&passthrough=true","sku":"1179493515076579369"},{"season":"monster","name":"Winkle","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_8b7ad8479ad8cc9996b508b75410e2f9.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_8b7ad8479ad8cc9996b508b75410e2f9.png?size=240&passthrough=true","sku":"1179493515118514186"},{"season":"monster","name":"Chewbert","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_129e3e818c8319e031d34d4194cf8ecd.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_129e3e818c8319e031d34d4194cf8ecd.png?size=240&passthrough=true","sku":"1179493515038818332"},{"season":"monster","name":"Doodlezard","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_48ca99fcfa4ecc11acdc323534a0ecbb.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_48ca99fcfa4ecc11acdc323534a0ecbb.png?size=240&passthrough=true","sku":"1179493515076579372"},{"season":"monster","name":"Glop","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_42f43a32539de2f3f30a348dc8a880e1.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_42f43a32539de2f3f30a348dc8a880e1.png?size=240&passthrough=true","sku":"1179493515118514189"},{"season":"monster","name":"Gawblehop","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_be797b0a0efafd45a9ee49aaedbde4d2.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_be797b0a0efafd45a9ee49aaedbde4d2.png?size=240&passthrough=false","sku":"1179493515118514192"},{"season":"winter","name":"New Year","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_a46f14932ac02de32f64139d3b9057b8.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_a46f14932ac02de32f64139d3b9057b8.png?size=240&passthrough=true","sku":"1179493515126898814"},{"season":"winter","name":"Fresh Pine","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_a0fafb7c7ee7f1e5b1442f44f3aa14b7.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_a0fafb7c7ee7f1e5b1442f44f3aa14b7.png?size=240&passthrough=true","sku":"1174459480348565554"},{"season":"winter","name":"Snowglobe","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_85a8f9ca60cb4328378270a7f13ed7fd.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_85a8f9ca60cb4328378270a7f13ed7fd.png?size=240&passthrough=true","sku":"1174459546748600481"},{"season":"winter","name":"String Lights","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_88f42fb7360d8224a670a50c3496f315.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_88f42fb7360d8224a670a50c3496f315.png?size=240&passthrough=true","sku":"1174460780842856588"},{"season":"halloween","name":"Graveyard Cat","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_ad4e2cad924bbb3a2fddf5c527370479.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_ad4e2cad924bbb3a2fddf5c527370479.png?size=240&passthrough=true","sku":"1157411984371880118"},{"season":"halloween","name":"Ghosts","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_b9a64088e30fd3a6f2456c2e0f44f173.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_b9a64088e30fd3a6f2456c2e0f44f173.png?size=240&passthrough=true","sku":"1157411685687115858"},{"season":"halloween","name":"Minions","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_f979ba5f9c2ba83db3149cc02f489f7c.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_f979ba5f9c2ba83db3149cc02f489f7c.png?size=240&passthrough=true","sku":"1157412779335090267"},{"season":"halloween","name":"Jack-o-lantern","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_50939e8f95b0ddfa596809480b0eb3e1.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_50939e8f95b0ddfa596809480b0eb3e1.png?size=240&passthrough=true","sku":"1157412388509864068"},{"season":"fall","name":"Fall Leaves","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_5087f7f988bd1b2819cac3e33d0150f5.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_5087f7f988bd1b2819cac3e33d0150f5.png?size=240&passthrough=true","sku":"1157409074422481023"},{"season":"fall","name":"Pumpkin Spice","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_145dffeb81bcfff96be683fd9f6db20a.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_145dffeb81bcfff96be683fd9f6db20a.png?size=240&passthrough=true","sku":"1157409869448618016"},{"season":"fall","name":"Frog Hat","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_4936aa6c33a101b593f9607d48d686ec.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_4936aa6c33a101b593f9607d48d686ec.png?size=240&passthrough=true","sku":"1157407831348228139"},{"season":"fall","name":"Fox Hat","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_7d305bca6cf371df98c059f9d2ef05e4.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_7d305bca6cf371df98c059f9d2ef05e4.png?size=240&passthrough=true","sku":"1157407831348228141"},{"season":"fantasy","name":"Flaming Sword","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_0f5d6c4dd8ae74662ee9c40722a56cbd.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_0f5d6c4dd8ae74662ee9c40722a56cbd.png?size=240&passthrough=true","sku":"1144003752978829455"},{"season":"fantasy","name":"Magical Potion","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_1dbc603c181999b9815cb426dfec71a6.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_1dbc603c181999b9815cb426dfec71a6.png?size=240&passthrough=true","sku":"1144006094134456352"},{"season":"fantasy","name":"Fairy Sprites","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_fe3c76cac2adf426832a7e495e8329d3.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_fe3c76cac2adf426832a7e495e8329d3.png?size=240&passthrough=true","sku":"1144006094134456352"},{"season":"fantasy","name":"Wizards Staff","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_db9baf0ba7cf449d2b027c06309dbe8d.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_db9baf0ba7cf449d2b027c06309dbe8d.png?size=240&passthrough=true","sku":"1144048390594908212"},{"season":"fantasy","name":"Glowing Runes","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_d650e22f6c4bab4fc0969e9d35edbcb0.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_d650e22f6c4bab4fc0969e9d35edbcb0.png?size=240&passthrough=true","sku":"1144048977138946230"},{"season":"fantasy","name":"Defensive Shield","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_29a0533cb3de61aa8179810188f3830d.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_29a0533cb3de61aa8179810188f3830d.png?size=240&passthrough=true","sku":"1144049316009353338"},{"season":"fantasy","name":"Skull Medallion","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_9d67a1cbf81fe7197c871e94f619b04b.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_9d67a1cbf81fe7197c871e94f619b04b.png?size=240&passthrough=true","sku":"1144049603109470370"},{"season":"fantasy","name":"Treasure and Key","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_4c9f2ec29c05755456dbce45d8190ed4.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_4c9f2ec29c05755456dbce45d8190ed4.png?size=240&passthrough=true","sku":"1144049924397334651"},{"season":"anime","name":"Radiating Energy","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_c7e1751e8122f1b475cb3006966fb28c.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_c7e1751e8122f1b475cb3006966fb28c.png?size=240&passthrough=true","sku":"1154896005045694555"},{"season":"anime","name":"Soul Leaving Body","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_c3c09bd122898be35093d0d59850f627.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_c3c09bd122898be35093d0d59850f627.png?size=240&passthrough=true","sku":"1144305233707671573"},{"season":"anime","name":"Sweat Drops","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_55c9d0354290afa8b7fe47ea9bd7dbcf.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_55c9d0354290afa8b7fe47ea9bd7dbcf.png?size=240&passthrough=true","sku":"1144307257807491094"},{"season":"anime","name":"Starry Eyed","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_d72066b8cecbadd9fc951913ebcc384f.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_d72066b8cecbadd9fc951913ebcc384f.png?size=240&passthrough=true","sku":"1144307629225672846"},{"season":"anime","name":"In Love","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_8ffa2ba9bff18e96b76c2e66fd0d7fa3.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_8ffa2ba9bff18e96b76c2e66fd0d7fa3.png?size=240&passthrough=true","sku":"1144307957425778779"},{"season":"anime","name":"Shocked","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_f1b2fd4706ab02b54d3a58f84b3ef564.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_f1b2fd4706ab02b54d3a58f84b3ef564.png?size=240&passthrough=true","sku":"1144308196723408958"},{"season":"anime","name":"Angry","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_3c97a2d37f433a7913a1c7b7a735d000.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_3c97a2d37f433a7913a1c7b7a735d000.png?size=240&passthrough=true","sku":"1144308439720394944"},{"season":"breakfast","name":"Toast","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_911e48f3a695c7f6c267843ab6a96f2f.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_911e48f3a695c7f6c267843ab6a96f2f.png?size=240&passthrough=true","sku":"1144056139584127058"},{"season":"breakfast","name":"Morning Coffee","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_aa2e1c2b3cf05b24f6ec7b8b4141f5fc.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_aa2e1c2b3cf05b24f6ec7b8b4141f5fc.png?size=240&passthrough=true","sku":"1144056631374647458"},{"season":"breakfast","name":"Fried Egg","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_9b7b74e72efe1bc5a6beddced3da3c0f.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_9b7b74e72efe1bc5a6beddced3da3c0f.png?size=240&passthrough=true","sku":"1144057023726628945"},{"season":"breakfast","name":"Blueberry Jam","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_faaa56d945e2d0f6c41cf940d122cb9e.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_faaa56d945e2d0f6c41cf940d122cb9e.png?size=240&passthrough=true","sku":"1144057249392771145"},{"season":"breakfast","name":"Donut","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_8b0d858b65a81ea0c537091a4650a6d4.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_8b0d858b65a81ea0c537091a4650a6d4.png?size=240&passthrough=true","sku":"1144057486203158560"},{"season":"breakfast","name":"Pancakes","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_950aea7686c5674b4e2f5df0830d153b.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_950aea7686c5674b4e2f5df0830d153b.png?size=240&passthrough=true","sku":"1144057737475534889"},{"season":"disx","name":"DISXCORE Headset","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_d3da36040163ee0f9176dfe7ced45cdc.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_d3da36040163ee0f9176dfe7ced45cdc.png?size=240&passthrough=true","sku":"1144058522808614923"},{"season":"disx","name":"DISXCORE Headset","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/v3_a_87b1052cdc7d46a00a699ef2b76cbfa4.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/v3_a_87b1052cdc7d46a00a699ef2b76cbfa4.png?size=240&passthrough=true","sku":null},{"season":"disx","name":"DISXCORE Headset","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/v3_a_23309e19e3396c5e0b15583caf969417.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/v3_a_23309e19e3396c5e0b15583caf969417.png?size=240&passthrough=true","sku":null},{"season":"disx","name":"Futuristic UI","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/v3_a_fbe9b75665ee364ff5759d8821d52373.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/v3_a_fbe9b75665ee364ff5759d8821d52373.png?size=240&passthrough=true","sku":null},{"season":"disx","name":"Futuristic UI","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_fed43ab12698df65902ba06727e20c0e.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_fed43ab12698df65902ba06727e20c0e.png?size=240&passthrough=true","sku":"1144058844004233369"},{"season":"disx","name":"Futuristic UI","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/v3_a_6b729e0b276ed0ad71d2e81c2c1732f3.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/v3_a_6b729e0b276ed0ad71d2e81c2c1732f3.png?size=240&passthrough=true","sku":null},{"season":"disx","name":"Helmet","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/v3_a_b9a2121138d6b16b3310f349794af0e1.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/v3_a_b9a2121138d6b16b3310f349794af0e1.png?size=240&passthrough=true","sku":null},{"season":"disx","name":"Helmet","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/v3_a_424582087fdf527e3ad8383fd7654f21.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/v3_a_424582087fdf527e3ad8383fd7654f21.png?size=240&passthrough=true","sku":null},{"season":"disx","name":"Helmet","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/v3_a_2efbb7db0d4e12acacbce419166115de.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/v3_a_2efbb7db0d4e12acacbce419166115de.png?size=240&passthrough=true","sku":null},{"season":"disx","name":"Helmet","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/v3_a_bb31faaec1be1ef5ff32dcdc5f37efbf.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/v3_a_bb31faaec1be1ef5ff32dcdc5f37efbf.png?size=240&passthrough=true","sku":null},{"season":"disx","name":"Helmet","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/v3_a_3c8344f05cc053e27bc7a3ea47412679.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/v3_a_3c8344f05cc053e27bc7a3ea47412679.png?size=240&passthrough=true","sku":null},{"season":"disx","name":"Helmet","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/v3_a_96f06e3e52bbd906f93951e362c38d32.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/v3_a_96f06e3e52bbd906f93951e362c38d32.png?size=240&passthrough=true","sku":null},{"season":"disx","name":"Rings","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/v3_a_88765df09a036906b376704bd8dc27ba.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/v3_a_88765df09a036906b376704bd8dc27ba.png?size=240&passthrough=true","sku":null},{"season":"disx","name":"Rings","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/v3_a_898d52a79941712fd34b9218e0d80837.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/v3_a_898d52a79941712fd34b9218e0d80837.png?size=240&passthrough=true","sku":null},{"season":"disx","name":"Rings","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/v3_a_5aa45e649f5f8ed3a10784bf83d63945.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/v3_a_5aa45e649f5f8ed3a10784bf83d63945.png?size=240&passthrough=true","sku":null},{"season":"disx","name":"Smoke","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/v3_a_6bf24f16330d65de9a7b686a8c55d48d.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/v3_a_6bf24f16330d65de9a7b686a8c55d48d.png?size=240&passthrough=true","sku":null},{"season":"disx","name":"Smoke","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/v3_a_2135f24a35ce3606677ceecca5a502cc.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/v3_a_2135f24a35ce3606677ceecca5a502cc.png?size=240&passthrough=true","sku":null},{"season":"disx","name":"Smoke","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/v3_a_10b9f886b513b77ccdd67c8784f1a496.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/v3_a_10b9f886b513b77ccdd67c8784f1a496.png?size=240&passthrough=true","sku":"1144059132517826601"},{"season":"disx","name":"Saw","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/v3_a_9cd7e573f48859a995266a0a8345f336.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/v3_a_9cd7e573f48859a995266a0a8345f336.png?size=240&passthrough=true","sku":null},{"season":"quests","name":"Mokoko","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_89cd445201a0c6c64d46876503d0e90e.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_89cd445201a0c6c64d46876503d0e90e.png?size=240&passthrough=true","sku":null},{"season":"festive","name":"Winter Blanket","thumb":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/d18194dde6a25243aac60dbfc96c865e.png","dl":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/d18194dde6a25243aac60dbfc96c865e.png","sku":null},{"season":"festive","name":"Winter Blanket","thumb":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/19fb51c7beb224f4b7bd92dfae19eef9.png","dl":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/19fb51c7beb224f4b7bd92dfae19eef9.png","sku":null},{"season":"festive","name":"Winter Blanket","thumb":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/e5efdb815dd85d95c7b2b0bc058ae022.png","dl":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/e5efdb815dd85d95c7b2b0bc058ae022.png","sku":null},{"season":"festive","name":"Winter Blanket","thumb":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/efcef8651f8610303f4e640ec1d72f32.png","dl":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/efcef8651f8610303f4e640ec1d72f32.png","sku":null},{"season":"festive","name":"Christmas Gift","thumb":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/48616578e1ae4b478a348b89295b1291.png","dl":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/48616578e1ae4b478a348b89295b1291.png","sku":null},{"season":"festive","name":"Christmas Gift","thumb":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/b7227df1ea3bc0a0ce2d42142661dffd.png","dl":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/b7227df1ea3bc0a0ce2d42142661dffd.png","sku":null},{"season":"festive","name":"Christmas Gift","thumb":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/87c2474b0a56e9c865944860acb61eef.png","dl":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/87c2474b0a56e9c865944860acb61eef.png","sku":null},{"season":"festive","name":"Christmas Gift","thumb":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/56fe57bd07c18dc619b611d663a94f83.png","dl":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/56fe57bd07c18dc619b611d663a94f83.png","sku":null},{"season":"festive","name":"Christmas Gift","thumb":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/96f9d595b550a916d160d1f4830d365e.png","dl":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/96f9d595b550a916d160d1f4830d365e.png","sku":null},{"season":"festive","name":"String Lights","thumb":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/64bf518f7498de884acba06de2d0fffa.png","dl":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/64bf518f7498de884acba06de2d0fffa.png","sku":null},{"season":"festive","name":"String Lights","thumb":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/8eb0f4a3b624b36aad174610bb4802a0.png","dl":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/8eb0f4a3b624b36aad174610bb4802a0.png","sku":null},{"season":"festive","name":"String Lights","thumb":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/93e952df46c0e7dfdb3801af041a4760.png","dl":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/93e952df46c0e7dfdb3801af041a4760.png","sku":null},{"season":"festive","name":"String Lights","thumb":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/e91b79d2b2daabfab14ae6de83733272.png","dl":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/e91b79d2b2daabfab14ae6de83733272.png","sku":null},{"season":"festive","name":"String Lights","thumb":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/7f3c45108744e92d8e8847fa7ca5b190.png","dl":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/7f3c45108744e92d8e8847fa7ca5b190.png","sku":null},{"season":"festive","name":"String Lights","thumb":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/32c9efb92599a4619ac02d11b882b85e.png","dl":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/32c9efb92599a4619ac02d11b882b85e.png","sku":null},{"season":"festive","name":"String Lights","thumb":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/9f81c8c9bfe2d6ba71a08f13ab40a561.png","dl":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/9f81c8c9bfe2d6ba71a08f13ab40a561.png","sku":null},{"season":"festive","name":"String Lights","thumb":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/48886ee38bf06dbffeaa0783e0cb1b69.png","dl":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/48886ee38bf06dbffeaa0783e0cb1b69.png","sku":null},{"season":"festive","name":"String Lights","thumb":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/08dd1a481bbdef42bd5563f95774f3b0.png","dl":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/08dd1a481bbdef42bd5563f95774f3b0.png","sku":null},{"season":"festive","name":"String Lights","thumb":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/c01f1cbd5354feb438fbe54c731ed042.png","dl":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/c01f1cbd5354feb438fbe54c731ed042.png","sku":null},{"season":"festive","name":"Ice Cube","thumb":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/5cdd1234934a31c5700bd56a94e0668a.png","dl":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/5cdd1234934a31c5700bd56a94e0668a.png","sku":null},{"season":"festive","name":"Ice Cave","thumb":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/4c62d2a2f803c796061690160c0e1051.png","dl":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/4c62d2a2f803c796061690160c0e1051.png","sku":null},{"season":"festive","name":"Tea Cup","thumb":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/0cf3a679b3f48807a4dc4a9708fe2930.png","dl":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/0cf3a679b3f48807a4dc4a9708fe2930.png","sku":null},{"season":"festive","name":"Tea Cup","thumb":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/frame_apngframe01.png","dl":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/frame_apngframe01.png","sku":null},{"season":"festive","name":"Tea Cup","thumb":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/4d190cba56fd5d565633e39c2d3da057.png","dl":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/4d190cba56fd5d565633e39c2d3da057.png","sku":null},{"season":"festive","name":"Tea Cup","thumb":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/frame_apngframe01%20(1).png","dl":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/frame_apngframe01%20(1).png","sku":null},{"season":"festive","name":"Tea Cup","thumb":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/40c8a7aeb691e44cfdc851f0d331b1c6.png","dl":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/40c8a7aeb691e44cfdc851f0d331b1c6.png","sku":null},{"season":"festive","name":"Tea Cup","thumb":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/frame_apngframe01%20(2).png","dl":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/frame_apngframe01%20(2).png","sku":null},{"season":"festive","name":"Tea Cup","thumb":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/b06821f2303c6bc25d2deba89a19b07f.png","dl":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/b06821f2303c6bc25d2deba89a19b07f.png","sku":null},{"season":"festive","name":"Tea Cup","thumb":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/frame_apngframe01%20(3).png","dl":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/frame_apngframe01%20(3).png","sku":null},{"season":"summer","name":"Blossoms","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/v2_a_9c70ff0db80d85ee6d9690a0eeded0c8.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/v2_a_9c70ff0db80d85ee6d9690a0eeded0c8.png?size=240&passthrough=true","sku":null},{"season":"summer","name":"Blossoms","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/v2_a_37dc2b53b273a457ff19ac2e3fda7e4c.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/v2_a_37dc2b53b273a457ff19ac2e3fda7e4c.png?size=240&passthrough=true","sku":null},{"season":"summer","name":"Blossoms","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/v2_a_669e4e5337a7ebeffd87fe3f1008535f.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/v2_a_669e4e5337a7ebeffd87fe3f1008535f.png?size=240&passthrough=true","sku":null},{"season":"summer","name":"Blossoms","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/v2_a_d6760c807d460b45e06427c09ab61390.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/v2_a_d6760c807d460b45e06427c09ab61390.png?size=240&passthrough=true","sku":null},{"season":"summer","name":"Mushroom","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/v2_a_fc5d8621ab57442f49662f7f76a56212.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/v2_a_fc5d8621ab57442f49662f7f76a56212.png?size=240&passthrough=true","sku":null},{"season":"summer","name":"Mushroom","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/v2_a_549ba042b8adef872b7a52ebb563dc69.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/v2_a_549ba042b8adef872b7a52ebb563dc69.png?size=240&passthrough=true","sku":null},{"season":"summer","name":"Mushroom","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/v2_a_9b1a98ba163aeea50dc0ca42988acf1d.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/v2_a_9b1a98ba163aeea50dc0ca42988acf1d.png?size=240&passthrough=true","sku":null},{"season":"summer","name":"Mushroom","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/v2_a_33950b8d93e3ac1ae95c733d281fa7b5.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/v2_a_33950b8d93e3ac1ae95c733d281fa7b5.png?size=240&passthrough=true","sku":null},{"season":"summer","name":"a_0b2d5d75d4f1287befda6b2180aec41d.png","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/v2_a_0b2d5d75d4f1287befda6b2180aec41d.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/v2_a_0b2d5d75d4f1287befda6b2180aec41d.png?size=240&passthrough=true","sku":null},{"season":"summer","name":"Frog","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/v2_a_8f4e2c88d0b00a2e6eefdbe0a70944ec.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/v2_a_8f4e2c88d0b00a2e6eefdbe0a70944ec.png?size=240&passthrough=true","sku":null},{"season":"summer","name":"Frog","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/v2_a_683904e98e8e7bca912125d360293cc6.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/v2_a_683904e98e8e7bca912125d360293cc6.png?size=240&passthrough=true","sku":null},{"season":"summer","name":"Frog","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/v2_a_32c66e3421b5599cf0d1ebabc29dcd16.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/v2_a_32c66e3421b5599cf0d1ebabc29dcd16.png?size=240&passthrough=true","sku":null},{"season":"summer","name":"Frog","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/v2_a_c58a9fe37aa945ca41892f04fc61314b.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/v2_a_c58a9fe37aa945ca41892f04fc61314b.png?size=240&passthrough=true","sku":null},{"season":"summer","name":"Lazy Cat","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/v2_a_bf320a6355b8315bc37b188b84f1fe21.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/v2_a_bf320a6355b8315bc37b188b84f1fe21.png?size=240&passthrough=true","sku":null},{"season":"summer","name":"Lazy Cat","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/v2_a_49e93656ed29488809cb49b10a6854c6.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/v2_a_49e93656ed29488809cb49b10a6854c6.png?size=240&passthrough=true","sku":null},{"season":"summer","name":"Lazy Cat","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/v2_a_ffed32256ce57750cc9a87ed62b0a5ba.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/v2_a_ffed32256ce57750cc9a87ed62b0a5ba.png?size=240&passthrough=true","sku":null},{"season":"summer","name":"Lazy Cat","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/v2_a_700e6968d847aaa78b7063dc44b8ca9f.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/v2_a_700e6968d847aaa78b7063dc44b8ca9f.png?size=240&passthrough=true","sku":null},{"season":"summer","name":"Bunnies","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/v2_a_30e06cfb4d725995f890b537529f94cd.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/v2_a_30e06cfb4d725995f890b537529f94cd.png?size=240&passthrough=true","sku":null},{"season":"summer","name":"Bunnies","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/v2_a_a7505dd1b4213f3969a2beef68404633.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/v2_a_a7505dd1b4213f3969a2beef68404633.png?size=240&passthrough=true","sku":null},{"season":"summer","name":"Bunnies","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/v2_a_f2627b85499c9c65683bff2e47c5f0d4.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/v2_a_f2627b85499c9c65683bff2e47c5f0d4.png?size=240&passthrough=true","sku":null},{"season":"archive","name":"Clown","thumb":"https://cdn.discordapp.com/avatar-decoration-presets/a_5e1210779d99ece1c0b4f438a5bc6e72.png?size=240&passthrough=false","dl":"https://cdn.discordapp.com/avatar-decoration-presets/a_5e1210779d99ece1c0b4f438a5bc6e72.png?size=240&passthrough=true","sku":null}],"effects":[{"season":"lofi","name":"Study Spot","thumb":"https://cdn.discordapp.com/assets/profile_effects/effects/2024-04-04/study-spot/thumbnail.png","dl":"https://cdn.discordapp.com/assets/profile_effects/effects/2024-04-04/study-spot/intro.png","sku":"1228233390260486164"},{"season":"lofi","name":"All Nighter","thumb":"https://cdn.discordapp.com/assets/profile_effects/effects/2024-04-04/all-nighter/thumbnail.png","dl":"https://cdn.discordapp.com/assets/profile_effects/effects/2024-04-04/all-nighter/intro.png","sku":"1228237157554978817"},{"season":"lofi","name":"Watercolors","thumb":"https://cdn.discordapp.com/assets/profile_effects/effects/2024-04-04/watercolors/thumbnail.png","dl":"https://cdn.discordapp.com/assets/profile_effects/effects/2024-04-04/watercolors/intro.png","sku":"1228237157554978817"},{"season":"shy","name":"Cloves Ruse","thumb":"https://cdn.discordapp.com/assets/profile_effects/effects/2024-03-21/cloves-ruse/thumbnail_a5917b67.png","dl":"https://cdn.discordapp.com/assets/profile_effects/effects/2024-03-21/cloves-ruse/thumbnail_a5917b67.png","sku":"1220432647453409384"},{"season":"shy","name":"ACE","thumb":"https://cdn.discordapp.com/assets/profile_effects/effects/2024-03-21/ace/thumbnail_7c4f8929.png","dl":"https://cdn.discordapp.com/assets/profile_effects/effects/2024-03-21/ace/thumbnail_7c4f8929.png","sku":"1220432740638523543"},{"season":"shy","name":"The Immortal Clove","thumb":"https://cdn.discordapp.com/assets/profile_effects/effects/2024-03-21/the-immortal-clove/thumbnail_20409a9b.png","dl":"https://cdn.discordapp.com/assets/profile_effects/effects/2024-03-21/the-immortal-clove/thumbnail_20409a9b.png","sku":"1220432697718083614"},{"season":"springtoons","name":"Petal Serenade","thumb":"https://cdn.discordapp.com/assets/profile_effects/effects/2024-03-11/petal-serenade/thumbnail.png","dl":"https://cdn.discordapp.com/assets/profile_effects/effects/2024-03-11/petal-serenade/thumbnail.png","sku":"1217626509737459852"},{"season":"springtoons","name":"Fellowship of the Spring","thumb":"https://cdn.discordapp.com/assets/profile_effects/effects/2024-03-11/fellowship-of-the-spring/thumbnail.png","dl":"https://cdn.discordapp.com/assets/profile_effects/effects/2024-03-11/fellowship-of-the-spring/thumbnail.png","sku":"1217627051217911848"},{"season":"springtoons","name":"Spring Bloom","thumb":"https://cdn.discordapp.com/assets/profile_effects/effects/2024-03-11/spring-bloom/thumbnail.png","dl":"https://cdn.discordapp.com/assets/profile_effects/effects/2024-03-11/spring-bloom/thumbnail.png","sku":"1217627230818009171"},{"season":"animev2","name":"Dreamy","thumb":"https://cdn.discordapp.com/assets/profile_effects/effects/2024-02-28/dreamy/thumbnail.png","dl":"https://cdn.discordapp.com/assets/profile_effects/effects/2024-02-28/dreamy/intro.png","sku":"1212582298893946880"},{"season":"animev2","name":"Ki Detonate","thumb":"https://cdn.discordapp.com/assets/profile_effects/effects/2024-02-28/ki-detonate/thumbnail.png","dl":"https://cdn.discordapp.com/assets/profile_effects/effects/2024-02-28/ki-detonate/intro.png","sku":"1212582372877541427"},{"season":"animev2","name":"Sushi Mania","thumb":"https://cdn.discordapp.com/assets/profile_effects/effects/2024-02-28/sushi-mania/thumbnail.png","dl":"https://cdn.discordapp.com/assets/profile_effects/effects/2024-02-28/sushi-mania/intro.png","sku":"1212582452640350238"},{"season":"element","name":"Rock Slide","thumb":"https://cdn.discordapp.com/assets/profile_effects/effects/2024-02-13/rock-slide/thumbnail.png","dl":"https://cdn.discordapp.com/assets/profile_effects/effects/2024-02-13/rock-slide/thumbnail.png","sku":"1207049115339591681"},{"season":"element","name":"Vortex","thumb":"https://cdn.discordapp.com/assets/profile_effects/effects/2024-02-13/vortex/thumbnail.png","dl":"https://cdn.discordapp.com/assets/profile_effects/effects/2024-02-13/vortex/thumbnail.png","sku":"1207049364464345158"},{"season":"element","name":"Mastery","thumb":"https://cdn.discordapp.com/assets/profile_effects/effects/2024-02-13/mastery/thumbnail.png","dl":"https://cdn.discordapp.com/assets/profile_effects/effects/2024-02-13/mastery/thumbnail.png","sku":"1207049498065375343"},{"season":"lunar","name":"Dragon Dance","thumb":"https://cdn.discordapp.com/assets/profile_effects/effects/2024-01-31/dragon-dance/thumbnail.png","dl":"https://cdn.discordapp.com/assets/profile_effects/effects/2024-01-31/dragon-dance/thumbnail.png","sku":"1202061726212947968"},{"season":"lunar","name":"Fortune Flurry","thumb":"https://cdn.discordapp.com/assets/profile_effects/effects/2024-01-31/fortune-flurry/thumbnail.png","dl":"https://cdn.discordapp.com/assets/profile_effects/effects/2024-02-01/fortune-flurry/intro.png","sku":"1202059628112777256"},{"season":"lunar","name":"Celebration","thumb":"https://cdn.discordapp.com/assets/profile_effects/effects/2024-01-31/midnight-celebration/thumbnail.png","dl":"https://cdn.discordapp.com/assets/profile_effects/effects/2024-02-01/midnight-celebration/intro.png","sku":"1202061510529257522"},{"season":"cyber","name":"Nightrunner","thumb":"https://cdn.discordapp.com/assets/profile_effects/effects/2024-1-16/cyberpunk-nightrunner/thumbnail.png","dl":"https://cdn.discordapp.com/assets/profile_effects/effects/2024-1-18/cyberpunk-nightrunner/intro.png","sku":"1197344693630009424"},{"season":"cyber","name":"Uplink Error","thumb":"https://cdn.discordapp.com/assets/profile_effects/effects/2024-1-16/cyberpunk-uplinkerror/thumbnail.png","dl":"https://cdn.discordapp.com/assets/profile_effects/effects/2024-1-18/cyberpunk-uplinkerror/intro.png","sku":"1197344764174008452"},{"season":"monster","name":"Goozilla","thumb":"https://cdn.discordapp.com/assets/profile_effects/effects/2023-11-29/goozilla/thumbnail.png","dl":"https://cdn.discordapp.com/assets/profile_effects/effects/2023-11-29/goozilla/thumbnail.png","sku":"1179493515118514195"},{"season":"monster","name":"Heartzilla","thumb":"https://cdn.discordapp.com/assets/profile_effects/effects/2023-11-29/heartzilla/thumbnail.png","dl":"https://cdn.discordapp.com/assets/profile_effects/effects/2023-11-30/heartzilla/intro.png","sku":"1179493515126898811"},{"season":"monster","name":"Monster Pop","thumb":"https://cdn.discordapp.com/assets/profile_effects/effects/2023-11-29/monster-pop/thumbnail.png","dl":"https://cdn.discordapp.com/assets/profile_effects/effects/2023-11-29/monster-pop/thumbnail.png","sku":"1179493515126898814"},{"season":"winter","name":"Deck the halls","thumb":"https://cdn.discordapp.com/assets/profile_effects/effects/2023-11-22/deck-the-halls/loop.png","dl":"https://cdn.discordapp.com/assets/profile_effects/effects/2023-11-28/deck-the-halls/intro.png","sku":"1146328960951668776"},{"season":"winter","name":"Shenanigans","thumb":"https://cdn.discordapp.com/assets/profile_effects/effects/2023-11-28/snowy-shenanigans/thumbnail.png","dl":"https://cdn.discordapp.com/assets/profile_effects/effects/2023-11-28/snowy-shenanigans/intro.png","sku":"1146328961417224193"},{"season":"halloween","name":"Graffiti","thumb":"https://cdn.discordapp.com/assets/profile_effects/effects/2023-10-11/punk-girl/thumbnail.png","dl":"https://cdn.discordapp.com/assets/profile_effects/effects/2023-10-11/punk-girl/intro.png","sku":"1158572178179108968"},{"season":"halloween","name":"Zombie Slime","thumb":"https://cdn.discordapp.com/assets/profile_effects/effects/b17d139f2e9/zombie-slime/thumbnail.png","dl":"https://cdn.discordapp.com/assets/profile_effects/effects/b17d139f2e9/zombie-slime/intro.png","sku":"1158572263411556373"},{"season":"halloween","name":"Dark Omens","thumb":"https://cdn.discordapp.com/assets/profile_effects/effects/b17d139f2e9/ghost-skull/thumbnail.png","dl":"https://cdn.discordapp.com/assets/profile_effects/effects/b17d139f2e9/ghost-skull/intro.png","sku":"1158572275507937342"},{"season":"fall","name":"Fall Foliage","thumb":"https://cdn.discordapp.com/assets/profile_effects/effects/2023-9-25/leaves/thumbnail.png","dl":"https://cdn.discordapp.com/assets/profile_effects/effects/2023-9-25/leaves/thumbnail.png","sku":"1159280677246742548"},{"season":"fall","name":"Lillypad Life","thumb":"https://cdn.discordapp.com/assets/profile_effects/effects/2023-9-25/rain/thumbnail.png","dl":"https://cdn.discordapp.com/assets/profile_effects/effects/2023-9-25/rain/intro.png","sku":"1159280847262859364"},{"season":"fantasy","name":"Hydro Blast","thumb":"https://cdn.discordapp.com/assets/profile_effects/effects/b17d139f2e9/splash/thumbnail.png","dl":"https://cdn.discordapp.com/assets/profile_effects/effects/b17d139f2e9/splash/intro.png","sku":"1139323092645183591"},{"season":"fantasy","name":"Sakura Dreams","thumb":"https://cdn.discordapp.com/assets/profile_effects/effects/b17d139f2e9/sakura/thumbnail.png","dl":"https://cdn.discordapp.com/assets/profile_effects/effects/2023-10-5/sakura/intro.png","sku":"1139323093991575696"},{"season":"fantasy","name":"Mystic Vines","thumb":"https://cdn.discordapp.com/assets/profile_effects/effects/2e46d5d2d9e/vines/thumbnail.png","dl":"https://cdn.discordapp.com/assets/profile_effects/effects/2023-10-11/vines/intro.png","sku":"1139323099251232828"},{"season":"fantasy","name":"Pixie Dust","thumb":"https://cdn.discordapp.com/assets/profile_effects/effects/b17d139f2e9/fairy/thumbnail.png","dl":"https://cdn.discordapp.com/assets/profile_effects/effects/b17d139f2e9/fairy/thumbnail.png","sku":"1139323099687436419"},{"season":"anime","name":"Magic Hearts","thumb":"https://cdn.discordapp.com/assets/profile_effects/effects/b17d139f2e9/magic-girl/thumbnail.png","dl":"https://cdn.discordapp.com/assets/profile_effects/effects/b17d139f2e9/magic-girl/intro.png","sku":"1139323100568244355"},{"season":"anime","name":"Shatter","thumb":"https://cdn.discordapp.com/assets/profile_effects/effects/b17d139f2e9/earthquake/thumbnail.png","dl":"https://cdn.discordapp.com/assets/profile_effects/effects/2023-10-5/earthquake/intro.png","sku":"1139323093551165533"},{"season":"anime","name":"Shuriken Strike","thumb":"https://cdn.discordapp.com/assets/profile_effects/effects/b17d139f2e9/shuriken/thumbnail.png","dl":"https://cdn.discordapp.com/assets/profile_effects/effects/2023-10-5/shuriken/intro.png","sku":"1139323101008642101"},{"season":"anime","name":"Power Surge","thumb":"https://cdn.discordapp.com/assets/profile_effects/effects/b17d139f2e9/sayan/thumbnail.png","dl":"https://cdn.discordapp.com/assets/profile_effects/effects/2023-9-25/sayan/intro.png","sku":"1139323101881061466"},{"season":"breakfast","name":"Discord-Os","thumb":"https://cdn.discordapp.com/assets/profile_effects/effects/2023-9-25/cereal/thumbnail.png","dl":"https://cdn.discordapp.com/assets/profile_effects/effects/2023-9-25/cereal/intro.png","sku":"1139323095744790568"},{"season":"breakfast","name":"Breakfast Plate","thumb":"https://cdn.discordapp.com/assets/profile_effects/effects/2023-9-25/plate/thumbnail.png","dl":"https://cdn.discordapp.com/assets/profile_effects/effects/2023-9-25/plate/intro.png","sku":"1139323096180994169"},{"season":"disx","name":"Boost Relic","thumb":"https://cdn.discordapp.com/assets/profile_effects/effects/2023-11-7/boost-relic/thumbnail.png","dl":"https://cdn.discordapp.com/assets/profile_effects/effects/2023-11-7/boost-relic/intro.png","sku":"1139323098370424932"},{"season":"disx","name":"Cyberspace","thumb":"https://cdn.discordapp.com/assets/profile_effects/effects/2023-11-7/cyberspace/thumbnail.png","dl":"https://cdn.discordapp.com/assets/profile_effects/effects/2023-11-7/cyberspace/intro.png","sku":"1139323103193878569"},{"season":"disx","name":"Lightning","thumb":"https://raw.githubusercontent.com/DTACat/Collectibles/main/Archive/lightning-thumbnail2.png","dl":"https://cdn.discordapp.com/assets/profile_effects/lightning/intro.png","sku":null}]};
+
+
+
+// ─── refs ─────────────────────────────────────────────────────────────────────
+
+const grid   = document.getElementById('grid');
+const st     = document.getElementById('st');
+const ct     = document.getElementById('ct');
+const avWrap = document.getElementById('avWrap');
+const decoI  = document.getElementById('decoImg');
+const fxCard = document.getElementById('fxCard');
+const fxBg   = document.getElementById('fxBg');
+const npWrap = document.getElementById('npWrap');
+const npBg   = document.getElementById('npBg');
+const meta   = document.getElementById('meta');
+const btnDl  = document.getElementById('btnDl');
+
+let cur = null; // { card, thumb, download, name }
+
+// ─── fetch helpers ───────────────────────────────────────────────────────────
+
+const JSON_HEADERS = { 'Content-Type': 'application/json' };
+
+async function req(path) {
+  const raw = `${API}${path}`;
+  const errors = [];
+
+  // Try direct first (rarely works — Discord doesn't send CORS headers for
+  // this origin — but costs nothing to attempt)
+  try {
+    const r = await fetch(raw, { headers: JSON_HEADERS });
+    if (r.ok) return r.json();
+    errors.push(`direct: HTTP ${r.status}`);
+  } catch (e) {
+    errors.push(`direct: ${e.message} (expected — CORS)`);
+  }
+
+  // Try each proxy in turn
+  for (const makeUrl of PROXIES) {
+    const proxyUrl = makeUrl(raw);
+    try {
+      const r = await fetch(proxyUrl);
+      if (!r.ok) { errors.push(`${proxyUrl}: HTTP ${r.status}`); continue; }
+      const text = await r.text();
+      try {
+        return JSON.parse(text);
+      } catch {
+        errors.push(`${proxyUrl}: non-JSON response (${text.slice(0, 80)})`);
+      }
+    } catch (e) {
+      errors.push(`${proxyUrl}: ${e.message}`);
+    }
+  }
+
+  throw new Error(`All fetch attempts failed for ${path}:\n` + errors.join('\n'));
+}
+
+// ─── tabs ────────────────────────────────────────────────────────────────────
+
+document.getElementById('tabs').addEventListener('click', e => {
+  const t = e.target.closest('.tab');
+  if (!t) return;
+  document.querySelectorAll('.tab').forEach(x => x.classList.remove('on'));
+  t.classList.add('on');
+  resetSel();
+  seasonSel.classList.remove('show');
+  load(t.dataset.tab);
+});
+
+function setStatus(text, err = false) {
+  grid.innerHTML = '';
+  st.className = 'msg' + (err ? ' e' : '');
+  st.textContent = text;
+  grid.appendChild(st);
+  ct.textContent = '';
+}
+
+function load(tab) {
+  setStatus('Loading…');
+  ({ avatar_decorations: loadDecos,
+     profile_effects:    loadFx,
+     frames:             loadFrames,
+     nameplates:         loadNameplates }[tab])()
+  .catch(e => setStatus(e.message, true));
+}
+
+// ─── loaders ─────────────────────────────────────────────────────────────────
+
+function mapCatalogItem(type) {
+  return d => ({ name: d.name, thumb: d.thumb, dl: d.dl, season: d.season, type });
+}
+
+async function loadDecos() {
+  renderCatalog(CATALOG.decorations, mapCatalogItem('deco'));
+}
+
+async function loadFx() {
+  renderCatalog(CATALOG.effects, mapCatalogItem('fx'));
+}
+
+// No public, unauthenticated source (live or static) exists for these two —
+// Discord's shop launched Frames/Nameplates long after DTACat/Collectibles
+// was last touched, so that archive never covered them, and the live
+// endpoint needs a logged-in session (see note above). Rather than show a
+// broken/misleading request, we say so plainly. If you ever get real
+// `{ name, thumb, dl }` entries for these (e.g. CDN URLs you found while
+// logged in), add them as new arrays in CATALOG and swap these two in for
+// loadDecos/loadFx above — same shape, same renderCatalog() call.
+async function loadFrames() {
+  throw new Error('No Frames source available (needs Discord login — no public/static data exists for this yet).');
+}
+
+async function loadNameplates() {
+  throw new Error('No Nameplates source available (needs Discord login — no public/static data exists for this yet).');
+}
+
+// ─── grid render ─────────────────────────────────────────────────────────────
+
+// ─── season filter (Avatar Decorations / Profile Effects only) ─────────────────
+
+const seasonSel = document.getElementById('seasonSel');
+let fullCatalog = [], catalogMapFn = null;
+
+function renderCatalog(list, mapFn) {
+  fullCatalog = list;
+  catalogMapFn = mapFn;
+
+  const seasons = [...new Set(list.map(d => d.season))];
+  seasonSel.innerHTML = '<option value="">All seasons</option>' +
+    seasons.map(s => `<option value="${x(s)}">${x(s[0].toUpperCase() + s.slice(1))}</option>`).join('');
+  seasonSel.value = '';
+  seasonSel.classList.add('show');
+
+  render(list, mapFn, false);
+}
+
+seasonSel.addEventListener('change', () => {
+  const v = seasonSel.value;
+  const filtered = v ? fullCatalog.filter(d => d.season === v) : fullCatalog;
+  render(filtered, catalogMapFn, false);
+});
+
+function render(list, mapFn, wideCards = false) {
+  grid.innerHTML = '';
+  const frag = document.createDocumentFragment();
+  let n = 0;
+
+  for (const raw of list) {
+    const item = mapFn(raw);
+    if (!item.thumb) continue;
+    n++;
+
+    const card = document.createElement('div');
+    card.className = 'card' + (wideCards ? ' np-card' : '');
+    card.innerHTML =
+      `<img src="${x(item.thumb)}" alt="${x(item.name)}" loading="lazy" onerror="this.style.opacity=.08">` +
+      `<div class="lbl">${x(item.name)}</div>`;
+    card.addEventListener('click', () => pick(card, item));
+    frag.appendChild(card);
+  }
+
+  grid.appendChild(frag);
+  ct.textContent = `${n} items`;
+}
+
+// ─── selection / preview ─────────────────────────────────────────────────────
+
+function pick(card, item) {
+  cur?.card.classList.remove('on');
+  card.classList.add('on');
+  cur = { card, thumb: item.thumb, download: item.dl, name: item.name };
+
+  avWrap.style.display = 'none';
+  decoI.style.display  = 'none'; decoI.src = '';
+  fxCard.classList.remove('show'); fxBg.src = '';
+  npWrap.classList.remove('show'); npBg.src  = '';
+
+  if (item.type === 'deco') {
+    avWrap.style.display = 'flex';
+    decoI.src = item.dl;
+    decoI.style.display = 'block';
+  } else if (item.type === 'fx') {
+    fxCard.classList.add('show');
+    fxBg.src = item.dl;
+  } else if (item.type === 'np') {
+    avWrap.style.display = 'flex';
+    npWrap.classList.add('show');
+    npBg.src = item.thumb;
+  } else {
+    avWrap.style.display = 'flex';
+  }
+
+  meta.className = 'meta';
+  meta.innerHTML = `<h3>${x(item.name)}</h3><small>${getExt(item.dl).toUpperCase()}</small>`;
+  btnDl.disabled = false;
+}
+
+function resetSel() {
+  cur?.card.classList.remove('on');
+  cur = null;
+  avWrap.style.display = 'flex';
+  decoI.style.display  = 'none'; decoI.src = '';
+  fxCard.classList.remove('show'); fxBg.src = '';
+  npWrap.classList.remove('show'); npBg.src  = '';
+  meta.className = 'meta empty';
+  meta.textContent = 'Select an item';
+  btnDl.disabled = true;
+}
+
+// ─── download ────────────────────────────────────────────────────────────────
+
+btnDl.addEventListener('click', async () => {
+  if (!cur) return;
+  const { download: url, name } = cur;
+  const label = btnDl.textContent;
+  btnDl.textContent = '…';
+  btnDl.disabled = true;
+
+  try {
+    const r = await fetch(url);
+    if (!r.ok) throw 0;
+    const blob = await r.blob();
+
+    const ctype = r.headers.get('content-type') ?? '';
+    const ext = ctype.includes('gif')  ? 'gif'
+              : ctype.includes('webm') ? 'webm'
+              : ctype.includes('mp4')  ? 'mp4'
+              : ctype.includes('png')  ? 'png'
+              : getExt(url) || 'png';
+
+    const a = Object.assign(document.createElement('a'), {
+      href:     URL.createObjectURL(blob),
+      download: `${slug(name)}.${ext}`,
+    });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 15_000);
+  } catch {
+    window.open(url, '_blank');
+  }
+
+  btnDl.textContent = label;
+  btnDl.disabled = false;
+});
+
+// ─── utils ───────────────────────────────────────────────────────────────────
+
+function x(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c =>
+    ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]
+  );
+}
+
+function getExt(url) {
+  const m = String(url ?? '').match(/\.([a-z0-9]{2,5})(?:[?#]|$)/i);
+  return m ? m[1].toLowerCase() : 'png';
+}
+
+function slug(s) {
+  return (String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '')) || 'item';
+}
+
+// ─── init ────────────────────────────────────────────────────────────────────
+
+load('avatar_decorations');
+</script>
+</body>
+</html>
