@@ -168,30 +168,13 @@ nav::-webkit-scrollbar{display:none}
 .av-bg svg{opacity:.18}
 #decoImg{position:absolute;width:128px;height:128px;top:50%;left:50%;transform:translate(-50%,-50%);object-fit:contain;pointer-events:none;display:none}
 
-/* profile effects preview: a mini profile card, because the effect wraps
-   the whole profile popout around the avatar — not the avatar alone */
-.pf-card{
-  width:240px;border:1px solid var(--bd);border-radius:10px;background:var(--sf);
-  overflow:hidden;display:none;flex-shrink:0;animation:popIn .25s cubic-bezier(.34,1.56,.64,1);
+#fxCard{
+  width:240px;height:240px;border:1px solid var(--bd);border-radius:10px;
+  background:var(--fx-bg);position:relative;overflow:hidden;display:none;flex-shrink:0;
+  animation:popIn .25s cubic-bezier(.34,1.56,.64,1);
 }
-.pf-card.show{display:block}
-.pf-banner{height:56px;background:linear-gradient(135deg,var(--bd2),var(--bd));position:relative}
-.pf-avrow{position:relative;padding:0 14px}
-.pf-av-wrap{
-  position:relative;width:72px;height:72px;margin-top:-28px;
-}
-#fxBg{
-  position:absolute;left:50%;top:50%;width:230%;height:230%;
-  transform:translate(-50%,-50%);object-fit:contain;pointer-events:none;
-}
-.pf-av-circle{
-  position:absolute;inset:0;border-radius:50%;background:var(--av-bg);
-  border:4px solid var(--sf);z-index:2;display:flex;align-items:center;justify-content:center;overflow:hidden;
-}
-.pf-av-circle svg{opacity:.18;width:28px;height:28px}
-.pf-body{padding:10px 14px 14px;position:relative;z-index:2}
-.pf-name{font-size:13px;font-weight:700;color:var(--ac)}
-.pf-sub{font-size:10px;color:var(--mu);margin-top:2px}
+#fxCard.show{display:block}
+#fxBg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 
 #npWrap{width:240px;height:45px;position:relative;overflow:hidden;display:none;align-items:center;flex-shrink:0;background:var(--fx-bg);border-radius:6px;animation:popIn .25s cubic-bezier(.34,1.56,.64,1)}
 #npWrap.show{display:flex}
@@ -354,24 +337,7 @@ html.is-mobile .pre-hd{display:flex;align-items:center;justify-content:space-bet
       <img id="decoImg" src="" alt="">
     </div>
 
-    <!-- profile-effects preview: a mini profile card. The effect wraps the
-         whole popout around the avatar, not the avatar on its own — showing
-         it this way actually matches how Discord renders it. -->
-    <div class="pf-card" id="fxCard">
-      <div class="pf-banner"></div>
-      <div class="pf-avrow">
-        <div class="pf-av-wrap">
-          <img id="fxBg" src="" alt="">
-          <div class="pf-av-circle">
-            <svg viewBox="0 0 24 24" fill="white"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
-          </div>
-        </div>
-      </div>
-      <div class="pf-body">
-        <div class="pf-name">Username</div>
-        <div class="pf-sub">Preview do efeito de perfil</div>
-      </div>
-    </div>
+    <div id="fxCard"><img id="fxBg" src="" alt=""></div>
 
     <div id="npWrap">
       <img id="npBg" src="" alt="">
