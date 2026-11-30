@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shop Browser</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+:root{
+  --bg:#0d0d0d;
+  --sf:#111111;
+  --bd:#1f1f1f;
+  --bd2:#2a2a2a;
+  --tx:#d8d8d8;
+  --mu:#5a5a5a;
+  --ac:#ebebeb;
+  --ok:#4f8a5b;
+  --er:#9a4a4a;
+}
+
+html,body{height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--tx);font:13px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif}
+button{font:inherit}
+
+/* header */
+header{
+  height:48px;padding:0 24px;
+  border-bottom:1px solid var(--bd);
+  display:flex;align-items:center;gap:10px;
+}
+header svg{opacity:.4;flex-shrink:0}
+h1{font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--ac)}
+.hd-sp{flex:1}
+.hbtn{
+  background:none;border:1px solid var(--bd2);color:var(--tx);
+  padding:5px 10px;font-size:10px;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;
+}
+.hbtn:hover{border-color:var(--ac)}
+
+/* tabs */
+nav{
+  height:40px;border-bottom:1px solid var(--bd);
+  display:flex;align-items:flex-end;padding:0 24px;overflow-x:auto;
+}
+nav::-webkit-scrollbar{display:none}
+.tab{
+  -webkit-appearance:none;appearance:none;background:none;border:none;
+  border-bottom:1px solid transparent;margin-bottom:-1px;
+  padding:8px 14px 9px;color:var(--mu);
+  font:11px/1 system-ui,-apple-system,'Segoe UI',sans-serif;
+  letter-spacing:.05em;cursor:pointer;white-space:nowrap;transition:color .1s;
+}
+.tab:hover{color:var(--tx)}
+.tab.on{color:var(--ac);border-bottom-color:var(--ac)}
+.tab i{font-style:normal;opacity:.6;margin-left:4px}
+
+/* layout */
+.body{display:grid;grid-template-columns:1fr 280px;height:calc(100vh - 88px);overflow:hidden}
+.pane{overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:16px 24px}
+.pane::-webkit-scrollbar{width:3px}
+.pane::-webkit-scrollbar-thumb{background:var(--bd)}
+.pane-top{display:flex;align-items:center;gap:10px}
+#ct{font-size:10px;color:var(--mu);letter-spacing:.05em;flex:1}
+#q{
+  background:var(--sf);border:1px solid var(--bd);color:var(--tx);
+  padding:5px 8px;font-size:11px;width:200px;outline:none;
+}
+#q:focus{border-color:var(--bd2)}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:5px}
+.msg{
+  font-size:12px;color:var(--mu);padding:48px 0;text-align:center;
+  letter-spacing:.03em;line-height:1.7;grid-column:1/-1;white-space:pre-line;
+}
+
+/* card */
+.card{
+  position:relative;aspect-ratio:1;background:var(--sf);border:1px solid var(--bd);
+  display:flex;align-items:center;justify-content:center;cursor:pointer;overflow:hidden;
+  transition:border-color .1s;
+}
+.card:hover{border-color:var(--bd2)}
+.card.on{border-color:var(--ac)}
+.card img{width:68%;height:68%;object-fit:contain;pointer-events:none;display:block}
+.lbl{
+  position:absolute;inset:auto 0 0;padding:3px 6px;font-size:9px;letter-spacing:.03em;
+  background:rgba(0,0,0,.85);color:var(--tx);opacity:0;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:opacity .1s;
+}
+.card:hover .lbl,.card.on .lbl{opacity:1}
+.card.np-card{aspect-ratio:448/84;grid-column:span 2}
+.card.np-card img{width:100%;height:100%;object-fit:cover}
+
+/* preview */
+.pre{
+  border-left:1px solid var(--bd);overflow-y:auto;
+  display:flex;flex-direction:column;align-items:center;gap:14px;padding:20px;
+}
+.pre-hd{align-self:flex-start;font-size:9px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--mu)}
+.av{position:relative;width:128px;height:128px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.av-bg{width:96px;height:96px;border-radius:50%;background:#1a1a1a;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.av-bg svg{opacity:.18}
+#decoImg{position:absolute;width:128px;height:128px;top:50%;left:50%;transform:translate(-50%,-50%);object-fit:contain;pointer-events:none;display:none}
+
+#fxCard{width:240px;height:240px;border:1px solid var(--bd);background:#18181c;position:relative;overflow:hidden;display:none;flex-shrink:0}
+#fxCard.show{display:block}
+#fxBg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+
+#npWrap{width:240px;height:45px;position:relative;overflow:hidden;display:none;align-items:center;flex-shrink:0;background:#18181c}
+#npWrap.show{display:flex}
+#npBg,#npVid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.np-tx{position:relative;font-size:13px;font-weight:700;color:#fff;padding-left:12px;text-shadow:0 1px 2px rgba(0,0,0,.8)}
+
+.meta{text-align:center;width:100%}
+.meta h3{font-size:13px;font-weight:500;color:var(--ac);word-break:break-word;line-height:1.4}
+.meta small{font-size:10px;color:var(--mu);letter-spacing:.04em;word-break:break-all}
+.meta.empty{font-size:12px;color:var(--mu)}
+
+.links{width:100%;display:flex;flex-direction:column;gap:6px}
+.link{display:flex;gap:4px}
+.link input{
+  flex:1;min-width:0;background:var(--sf);border:1px solid var(--bd);color:var(--tx);
+  font-size:10px;padding:5px 6px;outline:none;
+}
+.link button{background:var(--sf);border:1px solid var(--bd2);color:var(--tx);font-size:10px;padding:0 8px;cursor:pointer}
+.link button:hover{border-color:var(--ac)}
+.link-lbl{font-size:9px;color:var(--mu);letter-spacing:.08em;text-transform:uppercase}
+
+.btn{
+  width:100%;padding:10px;background:var(--ac);color:#0a0a0a;border:none;cursor:pointer;flex-shrink:0;
+  font:700 10px/1 system-ui,-apple-system,'Segoe UI',sans-serif;letter-spacing:.1em;text-transform:uppercase;
+  transition:opacity .1s;
+}
+.btn:hover{opacity:.82}
+.btn:disabled{opacity:.2;cursor:default}
+.btn.sec{background:none;color:var(--tx);border:1px solid var(--bd2)}
+
+/* import dialog */
+dialog{
+  margin:auto;background:var(--sf);color:var(--tx);border:1px solid var(--bd2);
+  width:min(640px,calc(100vw - 32px));padding:20px;
+}
+dialog::backdrop{background:rgba(0,0,0,.7)}
+dialog h2{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--ac);margin-bottom:10px}
+dialog ol{font-size:12px;color:var(--tx);padding-left:18px;margin-bottom:12px;line-height:1.7}
+dialog code{background:#000;padding:1px 4px;font-size:11px}
+dialog textarea{
+  width:100%;height:180px;background:#000;color:var(--tx);border:1px solid var(--bd);
+  font:11px/1.4 ui-monospace,Consolas,monospace;padding:8px;resize:vertical;outline:none;
+}
+.dlg-row{display:flex;gap:8px;margin-top:10px;align-items:center;flex-wrap:wrap}
+.dlg-row .btn{width:auto;padding:9px 14px}
+#impMsg{font-size:11px;flex:1;min-width:150px}
+#impMsg.ok{color:var(--ok)}
+#impMsg.er{color:var(--er)}
+#impLog{
+  display:none;margin-top:10px;max-height:200px;overflow:auto;background:#000;border:1px solid var(--bd);
+  padding:8px;font:10px/1.5 ui-monospace,Consolas,monospace;color:var(--tx);white-space:pre;
+}
+
+#toast{
+  position:fixed;bottom:16px;left:50%;transform:translateX(-50%);
+  background:var(--ac);color:#000;font-size:11px;padding:6px 12px;opacity:0;pointer-events:none;transition:opacity .15s;
+}
+#toast.show{opacity:1}
+
+@media (max-width:720px){
+  .body{grid-template-columns:1fr;grid-template-rows:1fr auto}
+  .pre{border-left:none;border-top:1px solid var(--bd);max-height:45vh}
+  header,nav,.pane{padding-left:16px;padding-right:16px}
+  #q{width:130px}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <svg width="18" height="14" viewBox="0 0 71 55" fill="white">
+    <path d="M60.1 4.9A58.6 58.6 0 0 0 45.6.8a40.7 40.7 0 0 0-1.8 3.7 54.2 54.2 0 0 0-16.2 0A39.7 39.7 0 0 0 25.8.8 58.4 58.4 0 0 0 11.2 5C1.6 19.4-1 33.4.3 47.2a59 59 0 0 0 18 9.1 44.1 44.1 0 0 0 3.8-6.2c-2-.8-4-1.7-5.9-2.8l1.4-1.1a42.2 42.2 0 0 0 36.2 0l1.5 1.1c-1.9 1.1-3.9 2-5.9 2.8a44 44 0 0 0 3.8 6.2 58.7 58.7 0 0 0 18-9c1.5-16-2.6-29.9-10.1-42.3ZM23.7 38.8c-3.5 0-6.4-3.2-6.4-7.2s2.8-7.2 6.4-7.2 6.5 3.2 6.4 7.2c0 4-2.8 7.2-6.4 7.2Zm23.5 0c-3.5 0-6.4-3.2-6.4-7.2s2.8-7.2 6.4-7.2 6.5 3.2 6.4 7.2c0 4-2.8 7.2-6.4 7.2Z"/>
+  </svg>
+  <h1>Shop Browser</h1>
+  <span class="hd-sp"></span>
+  <button class="hbtn" id="btnExport" title="Baixa um JSON com todos os itens da aba atual, pronto para importar no seu banco">Exportar aba</button>
+  <button class="hbtn" id="btnImport">Importar catálogo</button>
+</header>
+
+<nav id="tabs">
+  <button class="tab on" data-tab="deco">Avatar Decorations<i></i></button>
+  <button class="tab" data-tab="fx">Profile Effects<i></i></button>
+  <button class="tab" data-tab="np">Nameplates<i></i></button>
+  <button class="tab" data-tab="frame">Frames<i></i></button>
+</nav>
+
+<div class="body">
+  <div class="pane">
+    <div class="pane-top">
+      <span id="ct"></span>
+      <input id="q" type="search" placeholder="Buscar…">
+    </div>
+    <div class="grid" id="grid"></div>
+  </div>
+
+  <div class="pre">
+    <div class="pre-hd">Preview</div>
+
+    <div class="av" id="avWrap">
+      <div class="av-bg">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="white"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+      </div>
+      <img id="decoImg" src="" alt="">
+    </div>
+
+    <div id="fxCard"><img id="fxBg" src="" alt=""></div>
+
+    <div id="npWrap">
+      <img id="npBg" src="" alt="">
+      <video id="npVid" muted loop playsinline autoplay></video>
+      <div class="np-tx">Username</div>
+    </div>
+
+    <div class="meta empty" id="meta">Selecione um item</div>
+    <div class="links" id="links"></div>
+    <button class="btn" id="btnDl" disabled>Baixar animado</button>
+    <button class="btn sec" id="btnDlS" disabled>Baixar estático</button>
+  </div>
+</div>
+
+<dialog id="dlg">
+  <h2>Importar catálogo</h2>
+  <ol>
+    <li>Abra <code>discord.com/shop</code> logado no navegador (não no app), aperte <code>F12</code> e vá em <b>Network</b>.</li>
+    <li>Marque <b>Preserve log</b> e <b>Disable cache</b>. No campo de filtro, digite <code>api/v9</code>.</li>
+    <li>Recarregue (<code>F5</code>). Depois clique em <b>cada aba</b> da loja e <b>role até o fim</b> de cada uma.</li>
+    <li>Confira se apareceram linhas <code>collectibles-shop?tab=…</code> para cada aba. Se só aparecer <code>tab=home</code>, as outras abas não carregaram.</li>
+    <li>Clique no ícone de download do Network (<b>Export HAR</b>) e arraste o <code>.har</code> para esta página.</li>
+  </ol>
+  <textarea id="impTxt" placeholder='Cole aqui o JSON da resposta…'></textarea>
+  <div class="dlg-row">
+    <button class="btn" id="impGo">Importar</button>
+    <label class="btn sec" style="width:auto;padding:9px 14px;cursor:pointer">
+      Arquivo .json / .har<input type="file" id="impFile" accept=".json,.har,application/json" multiple hidden>
+    </label>
+    <button class="btn sec" id="impClear">Limpar tudo</button>
+    <button class="btn sec" id="impClose">Fechar</button>
+    <span id="impMsg"></span>
+  </div>
+  <pre id="impLog"></pre>
+  <button class="btn sec" id="impLogCopy" style="display:none;width:auto;padding:7px 12px;margin-top:8px">Copiar diagnóstico</button>
+</dialog>
+
+<div id="toast"></div>
+
+<script>
+// Arquitetura:
+//  - A LISTA de itens só sai da API do Discord com login (sem login ela devolve
+//    401). Por isso a página não chama a API: ela lê o JSON que você copia do
+//    DevTools (ou de um shop.json do lado do index.html).
+//  - As IMAGENS ficam no CDN público (cdn.discordapp.com), que manda
+//    `Access-Control-Allow-Origin: *`. Elas carregam e baixam direto, sem proxy.
+
+const CDN = 'https://cdn.discordapp.com';
+const TYPE = { deco: 0, fx: 1, np: 2, frame: 3 };
+const TYPE_KEY = { 0: 'deco', 1: 'fx', 2: 'np', 3: 'frame' };
+const STORE_KEY = 'shopBrowser.catalog.v2'; // v2: chave por SKU; descarta o cache antigo, que tinha itens de bundle com nome errado
+
+// catálogo: Map<chaveÚnica, itemNormalizado>
+const catalog = new Map();
+let curTab = 'deco';
+let cur = null;
+
+// ─── parser ──────────────────────────────────────────────────────────────────
+// Varre o JSON inteiro, venha de onde vier (array, {categories}, {shop_blocks},
+// um produto solto…). Todo objeto com `items[]` é tratado como produto, e cada
+// item de tipo 0-3 dentro dele vira uma entrada. Também entra em
+// `variants` e `bundled_products`.
+
+let lastFound = 0; // itens reconhecidos na última chamada (incluindo repetidos)
+function ingest(json) {
+  let added = 0;
+  lastFound = 0;
+  const seen = new WeakSet();
+
+  const walk = (node, ctx) => {
+    if (!node || typeof node !== 'object' || seen.has(node)) return;
+    seen.add(node);
+    if (Array.isArray(node)) { for (const n of node) walk(n, ctx); return; }
+
+    let product = ctx.product;
+    let category = ctx.category;
+    if (Array.isArray(node.products) && node.name) category = node.name;
+    if (Array.isArray(node.items) && 'sku_id' in node) product = node;
+
+    if (Array.isArray(node.items) && product === node) {
+      for (const it of node.items) added += put(normalize(it, node, category));
+    }
+    // item solto, fora de produto (ex.: alguém colou só um item)
+    if (!product && 'sku_id' in node && typeof node.type === 'number' && !Array.isArray(node.items)) {
+      added += put(normalize(node, null, category));
+    }
+
+    for (const k in node) {
+      if (k === 'items') continue;
+      const v = node[k];
+      if (v && typeof v === 'object') walk(v, { product, category });
+    }
+  };
+
+  walk(json, { product: null, category: null });
+  return added;
+}
+
+// Guarda no catálogo. O mesmo item aparece várias vezes na resposta (sozinho
+// e dentro de bundles); a versão "de verdade" (fora de bundle, com o nome
+// do próprio produto) sempre vence a versão de bundle.
+function put(n) {
+  if (!n) return 0;
+  lastFound++;
+  const old = catalog.get(n.key);
+  if (!old) { catalog.set(n.key, n); return 1; }
+  if (old.fromBundle && !n.fromBundle) catalog.set(n.key, n);
+  return 0;
+}
+
+function normalize(item, product, category) {
+  if (!item || typeof item !== 'object') return null;
+  const t = item.type;
+  if (!(t in TYPE_KEY)) return null;
+
+  // Item dentro de bundle (type 1000): o nome do produto é o do pacote,
+  // não o do item. Usa o título próprio do item quando existir.
+  const fromBundle = product?.type === 1000;
+  const name = (!fromBundle && product?.name) || item.title ||
+               (fromBundle && product?.name ? `${product.name} (bundle)` : '') || item.label || 'Sem nome';
+  const sku = item.sku_id || (!fromBundle && product?.sku_id) || '';
+  const base = { key: `${t}:${sku || item.asset || item.thumbnailPreviewSrc || name}`,
+                 type: TYPE_KEY[t], name, sku_id: sku, category: category || '', fromBundle };
+
+  switch (t) {
+    case 0: { // avatar decoration
+      const a = item.assets || {};
+      const hash = item.asset;
+      const stat = a.static_image_url || (hash && `${CDN}/avatar-decoration-presets/${hash}.png?size=240&passthrough=false`);
+      const anim = a.animated_image_url || (hash && `${CDN}/avatar-decoration-presets/${hash}.png?size=240&passthrough=true`);
+      if (!stat && !anim) return null;
+      return { ...base, asset: hash, static: stat || anim, animated: anim || stat };
+    }
+    case 1: { // profile effect
+      const stat = item.staticFrameSrc || item.reducedMotionSrc || item.thumbnailPreviewSrc;
+      const anim = item.thumbnailPreviewSrc || item.reducedMotionSrc || stat;
+      if (!stat) return null;
+      const layers = (item.effects || []).map(e => e.src).filter(Boolean);
+      return { ...base, static: stat, animated: anim, layers };
+    }
+    case 2: { // nameplate
+      const a = item.assets || {};
+      let path = item.asset || '';
+      if (path && !path.endsWith('/')) path += '/';
+      const root = path && `${CDN}/assets/collectibles/${path}`;
+      const stat = a.static_image_url || (root && `${root}static.png`);
+      const anim = a.animated_image_url || (root && `${root}img.png`) || stat;
+      const video = a.video_url || (root && `${root}asset.webm`);
+      if (!stat) return null;
+      return { ...base, asset: item.asset, palette: item.palette, static: stat, animated: anim, video };
+    }
+    case 3: { // profile frame: cada camada (layer) é uma imagem no CDN
+      // formato confirmado: /media/v1/collectibles-shop/{sku do item}/{id da camada}/static
+      // (é um PNG grande, normalmente animado; não existe /animated)
+      const layerUrl = l => `${CDN}/media/v1/collectibles-shop/${item.sku_id}/${l.id}/static`;
+      const layers = (item.layers || []).filter(l => l?.id);
+      const main = layers.find(l => l.type === 'border') || layers[0];
+      let stat = main && item.sku_id ? layerUrl(main) : null;
+      if (!stat && !fromBundle) {
+        const pa = product?.preview_assets || {};
+        stat = pa.fg_static || pa.bg_static;
+      }
+      if (!stat) return null;
+      return { ...base, static: stat, animated: stat,
+               layers: layers.map(l => layerUrl(l)),
+               layerNames: layers.map(l => `${l.type || 'camada'} (${l.order || ''}/${l.anchor || ''})`) };
+    }
+  }
+}
+
+// ─── persistência (só neste navegador) ───────────────────────────────────────
+
+function save() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify([...catalog.values()])); } catch {}
+}
+function restore() {
+  try {
+    const arr = JSON.parse(localStorage.getItem(STORE_KEY) || '[]');
+    for (const n of arr) if (n?.key) catalog.set(n.key, n);
+  } catch {}
+}
+
+// ─── UI refs ─────────────────────────────────────────────────────────────────
+
+const $ = id => document.getElementById(id);
+const grid = $('grid'), ct = $('ct'), q = $('q');
+const avWrap = $('avWrap'), decoI = $('decoImg');
+const fxCard = $('fxCard'), fxBg = $('fxBg');
+const npWrap = $('npWrap'), npBg = $('npBg'), npVid = $('npVid');
+const meta = $('meta'), links = $('links'), btnDl = $('btnDl'), btnDlS = $('btnDlS');
+
+// ─── render ──────────────────────────────────────────────────────────────────
+
+function itemsOf(tab) {
+  return [...catalog.values()].filter(i => i.type === tab);
+}
+
+function updateCounts() {
+  document.querySelectorAll('.tab').forEach(t => {
+    const n = itemsOf(t.dataset.tab).length;
+    t.querySelector('i').textContent = n ? n : '';
+  });
+}
+
+function render() {
+  updateCounts();
+  grid.innerHTML = '';
+  const term = q.value.trim().toLowerCase();
+  let list = itemsOf(curTab);
+  const total = list.length;
+  if (term) list = list.filter(i => (i.name + ' ' + i.category).toLowerCase().includes(term));
+
+  if (!catalog.size) {
+    grid.innerHTML = `<div class="msg">Nenhum catálogo carregado ainda.\nClique em "Importar catálogo" no canto superior direito.</div>`;
+    ct.textContent = '';
+    return;
+  }
+  if (!list.length) {
+    grid.innerHTML = `<div class="msg">${total ? 'Nada encontrado na busca.' : 'Nenhum item desse tipo no que foi importado.\nAbra essa aba na loja do Discord e importe a resposta dela.'}</div>`;
+    ct.textContent = '';
+    return;
+  }
+
+  const frag = document.createDocumentFragment();
+  for (const item of list) {
+    const card = document.createElement('div');
+    card.className = 'card' + (item.type === 'np' ? ' np-card' : '');
+    card.innerHTML =
+      `<img src="${x(item.static)}" alt="${x(item.name)}" loading="lazy" onerror="this.style.opacity=.08">` +
+      `<div class="lbl">${x(item.name)}</div>`;
+    card.addEventListener('click', () => pick(card, item));
+    if (cur && cur.item.key === item.key) { card.classList.add('on'); cur.card = card; }
+    frag.appendChild(card);
+  }
+  grid.appendChild(frag);
+  ct.textContent = term ? `${list.length} de ${total} itens` : `${total} itens`;
+}
+
+// ─── seleção / preview ───────────────────────────────────────────────────────
+
+function clearPreview() {
+  decoI.style.display = 'none'; decoI.removeAttribute('src');
+  fxCard.classList.remove('show'); fxBg.removeAttribute('src');
+  npWrap.classList.remove('show'); npBg.removeAttribute('src');
+  npVid.pause(); npVid.removeAttribute('src'); npVid.style.display = 'none';
+  avWrap.style.display = 'flex';
+}
+
+function pick(card, item) {
+  cur?.card?.classList.remove('on');
+  card.classList.add('on');
+  cur = { card, item };
+  clearPreview();
+
+  if (item.type === 'deco' || item.type === 'frame') {
+    decoI.src = item.animated;
+    decoI.style.display = 'block';
+  } else if (item.type === 'fx') {
+    avWrap.style.display = 'none';
+    fxCard.classList.add('show');
+    fxBg.src = item.animated;
+  } else if (item.type === 'np') {
+    npWrap.classList.add('show');
+    npBg.src = item.static;
+    if (item.video) {
+      npVid.src = item.video;
+      npVid.style.display = 'block';
+      npVid.onerror = () => { npVid.style.display = 'none'; };
+      npVid.play().catch(() => {});
+    }
+  }
+
+  meta.className = 'meta';
+  meta.innerHTML = `<h3>${x(item.name)}</h3><small>${x(item.category)}${item.sku_id ? ' · SKU ' + x(item.sku_id) : ''}</small>`;
+
+  const rows = [['Estático', item.static], ['Animado', item.animated]];
+  if (item.video) rows.push(['Vídeo (webm)', item.video]);
+  (item.layers || []).forEach((src, i) => rows.push([`Camada ${i + 1}${item.layerNames?.[i] ? ' · ' + item.layerNames[i] : ''}`, src]));
+  links.innerHTML = '';
+  for (const [label, url] of rows) {
+    if (!url) continue;
+    const wrap = document.createElement('div');
+    wrap.innerHTML = `<div class="link-lbl">${x(label)}</div><div class="link"><input readonly value="${x(url)}"><button>Copiar</button></div>`;
+    wrap.querySelector('button').onclick = () => copy(url);
+    links.appendChild(wrap);
+  }
+
+  btnDl.disabled = !item.animated;
+  btnDlS.disabled = !item.static;
+}
+
+function resetSel() {
+  cur?.card?.classList.remove('on');
+  cur = null;
+  clearPreview();
+  meta.className = 'meta empty';
+  meta.textContent = 'Selecione um item';
+  links.innerHTML = '';
+  btnDl.disabled = btnDlS.disabled = true;
+}
+
+// ─── download / copiar ───────────────────────────────────────────────────────
+
+async function download(url, name, btn) {
+  const label = btn.textContent;
+  btn.textContent = '…'; btn.disabled = true;
+  try {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const blob = await r.blob();
+    const ctype = r.headers.get('content-type') || '';
+    const ext = ctype.includes('gif') ? 'gif' : ctype.includes('webm') ? 'webm'
+              : ctype.includes('mp4') ? 'mp4' : ctype.includes('webp') ? 'webp'
+              : ctype.includes('png') ? 'png' : getExt(url);
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `${slug(name)}.${ext}` });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 15000);
+  } catch {
+    window.open(url, '_blank');
+  }
+  btn.textContent = label; btn.disabled = false;
+}
+
+btnDl.onclick  = () => cur && download(cur.item.animated, cur.item.name, btnDl);
+btnDlS.onclick = () => cur && download(cur.item.static, cur.item.name + '_static', btnDlS);
+
+async function copy(text) {
+  try { await navigator.clipboard.writeText(text); }
+  catch {
+    const t = Object.assign(document.createElement('textarea'), { value: text });
+    document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove();
+  }
+  toast('Copiado');
+}
+
+$('btnExport').onclick = () => {
+  const list = itemsOf(curTab).map(({ key, ...rest }) => rest);
+  if (!list.length) return toast('Aba vazia');
+  const blob = new Blob([JSON.stringify(list, null, 2)], { type: 'application/json' });
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `${curTab}.json` });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 15000);
+};
+
+// ─── importação ──────────────────────────────────────────────────────────────
+
+const dlg = $('dlg'), impMsg = $('impMsg'), impTxt = $('impTxt');
+
+function setImpMsg(text, ok) { impMsg.textContent = text; impMsg.className = ok ? 'ok' : 'er'; }
+
+const impLog = $('impLog');
+function showLog(lines) {
+  const counts = ['deco', 'fx', 'np', 'frame'].map(t => `${t}: ${itemsOf(t).length}`).join(' · ');
+  impLog.textContent = (impLog.textContent ? impLog.textContent + '\n\n' : '') +
+    lines.join('\n') + `\n— catálogo agora: ${counts}`;
+  impLog.style.display = 'block';
+  $('impLogCopy').style.display = 'inline-block';
+}
+$('impLogCopy').onclick = () => copy(impLog.textContent);
+
+function importText(text, source = 'colado') {
+  let json;
+  try { json = JSON.parse(text); }
+  catch (e) { setImpMsg(`JSON inválido (${source}): ${e.message}`, false); return 0; }
+  if (json && json.message && json.code !== undefined && !json.categories) {
+    setImpMsg(`Isso é uma resposta de erro do Discord: "${json.message}"`, false); return 0;
+  }
+  let added = 0;
+  const log = [];
+  if (json?.log?.entries) {
+    // Arquivo HAR: tenta ler TODA resposta JSON da API do Discord (não só as
+    // que têm "collectibles" no nome) e registra o que achou em cada uma.
+    let used = 0;
+    for (const e of json.log.entries) {
+      const url = e.request?.url || '';
+      const m = url.match(/discord(?:app)?\.com\/api\/v\d+(\/[^?#]*)(\?[^#]*)?/);
+      if (!m) continue;
+      const path = m[1] + (m[2] || '');
+      const status = e.response?.status ?? '?';
+      const c = e.response?.content || {};
+      const size = c.size ?? c.text?.length ?? 0;
+      if (!c.text) {
+        // só reporta as que importam, pra não poluir
+        if (/collectibles|shop/.test(path)) log.push(`SEM CORPO  ${status}  ${path}  (${size} bytes no original)`);
+        continue;
+      }
+      let parsed;
+      try {
+        const body = c.encoding === 'base64'
+          ? new TextDecoder().decode(Uint8Array.from(atob(c.text), ch => ch.charCodeAt(0)))
+          : c.text;
+        parsed = JSON.parse(body);
+      } catch { continue; }
+      const a = ingest(parsed);
+      added += a;
+      if (lastFound || /collectibles|shop/.test(path)) {
+        used++;
+        log.push(`${lastFound ? 'OK' : '0 itens'}  ${status}  ${path}  → ${lastFound} itens (${a} novos)  [chaves: ${Object.keys(parsed || {}).slice(0, 6).join(', ')}]`);
+      }
+    }
+    source += ` · ${used} respostas úteis no HAR`;
+    showLog(log);
+    if (!used) {
+      setImpMsg(`Nenhuma resposta de collectibles no HAR. Abriu as abas da loja com o Network aberto?`, false);
+      return 0;
+    }
+  } else {
+    added = ingest(json);
+    showLog([`JSON colado → ${lastFound} itens reconhecidos (${added} novos)  [chaves: ${Object.keys(json || {}).slice(0, 8).join(', ')}]`]);
+  }
+  save(); render();
+  if (added) setImpMsg(`+${added} itens (${source}). Total: ${catalog.size}`, true);
+  else setImpMsg(`Nenhum item novo encontrado (${source}). Confira se copiou a resposta de collectibles-shop/categories.`, false);
+  return added;
+}
+
+$('btnImport').onclick = () => { impMsg.textContent = ''; dlg.showModal(); impTxt.focus(); };
+$('impClose').onclick = () => dlg.close();
+$('impGo').onclick = () => { if (importText(impTxt.value)) impTxt.value = ''; };
+$('impFile').onchange = async e => {
+  for (const f of e.target.files) importText(await f.text(), f.name);
+  e.target.value = '';
+};
+// arrastar e soltar .json / .har em qualquer lugar da página
+document.addEventListener('dragover', e => e.preventDefault());
+document.addEventListener('drop', async e => {
+  e.preventDefault();
+  const files = [...(e.dataTransfer?.files || [])];
+  if (!files.length) return;
+  if (!dlg.open) { impMsg.textContent = ''; dlg.showModal(); }
+  for (const f of files) importText(await f.text(), f.name);
+});
+
+$('impClear').onclick = () => {
+  if (!confirm('Apagar todo o catálogo importado neste navegador?')) return;
+  catalog.clear(); save(); resetSel(); render(); setImpMsg('Catálogo apagado', true);
+};
+
+// ─── abas / busca ────────────────────────────────────────────────────────────
+
+$('tabs').addEventListener('click', e => {
+  const t = e.target.closest('.tab');
+  if (!t) return;
+  document.querySelectorAll('.tab').forEach(b => b.classList.remove('on'));
+  t.classList.add('on');
+  curTab = t.dataset.tab;
+  q.value = '';
+  resetSel();
+  render();
+});
+q.addEventListener('input', render);
+
+// ─── utils ───────────────────────────────────────────────────────────────────
+
+function x(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+}
+function getExt(url) {
+  const m = String(url ?? '').match(/\.([a-z0-9]{2,5})(?:[?#]|$)/i);
+  return m ? m[1].toLowerCase() : 'png';
+}
+function slug(s) {
+  return String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'item';
+}
+let toastT;
+function toast(t) {
+  const el = $('toast'); el.textContent = t; el.classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 1200);
+}
+
+// ─── init ────────────────────────────────────────────────────────────────────
+// 1) o que já foi importado neste navegador; 2) shop.json ao lado do
+// index.html, se a página estiver servida por HTTP (em file:// o navegador
+// bloqueia o fetch e isso é ignorado sem erro).
+
+restore();
+render();
+fetch('shop.json').then(r => r.ok ? r.json() : null).then(j => {
+  if (j && ingest(j)) { save(); render(); }
+}).catch(() => {});
+</script>
+</body>
+</html>
